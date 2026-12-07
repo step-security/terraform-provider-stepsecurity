@@ -508,3 +508,144 @@ func TestAccGithubOrgNotificationSettingsUpgradeFromRelease(t *testing.T) {
 		},
 	)
 }
+
+// githubOrgNotificationSettingsAddedToggles maps the notification_events
+// toggles added in schema version 3 to the API fields they write.
+var githubOrgNotificationSettingsAddedToggles = map[string]string{
+	"pat_revocation":               "notifyForPATRevocation",
+	"pat_abuse_detected":           "notifyForPATAbuseDetection",
+	"malicious_file_detected":      "notifyForMaliciousFileDetection",
+	"secret_exfiltration_detected": "notifyForSecretExfilDetection",
+}
+
+// githubOrgNotificationSettingsAddedTogglesFixture sets every toggle added in
+// schema version 3 to value.
+func githubOrgNotificationSettingsAddedTogglesFixture(value bool) string {
+	return fmt.Sprintf(`
+resource "stepsecurity_github_org_notification_settings" "test" {
+  owner = "step-terraform-tests"
+
+  notification_channels = {
+    email = "security@example.com"
+  }
+
+  notification_events = {
+    domain_blocked               = true
+    pat_revocation               = %[1]t
+    pat_abuse_detected           = %[1]t
+    malicious_file_detected      = %[1]t
+    secret_exfiltration_detected = %[1]t
+  }
+}
+`, value)
+}
+
+// checkGithubOrgNotificationSettingsAddedToggles checks both state and what
+// reached the API for every toggle added in schema version 3.
+func checkGithubOrgNotificationSettingsAddedToggles(backend *fakeGithubNotificationSettingsBackend, value bool) resource.TestCheckFunc {
+	want := fmt.Sprintf("%t", value)
+	checks := []resource.TestCheckFunc{}
+	for name, apiName := range githubOrgNotificationSettingsAddedToggles {
+		checks = append(checks, resource.TestCheckResourceAttr("stepsecurity_github_org_notification_settings.test", "notification_events."+name, want))
+		apiName := apiName
+		checks = append(checks, func(*terraform.State) error {
+			if got := backend.storedString(apiName); got != want {
+				return fmt.Errorf("%s = %q, want %q", apiName, got, want)
+			}
+			return nil
+		})
+	}
+	return resource.ComposeAggregateTestCheckFunc(checks...)
+}
+
+// TestAccGithubOrgNotificationSettingsAddedToggles switches the revocation
+// digest, token abuse, malicious file and secret exfiltration toggles on and
+// off, checking what reaches the API and that the plan settles each time.
+func TestAccGithubOrgNotificationSettingsAddedToggles(t *testing.T) {
+	backend := newFakeGithubNotificationSettingsBackend(nil)
+
+	testAccGithubOrgNotificationSettings(t, backend,
+		resource.TestStep{
+			Config: githubOrgNotificationSettingsAddedTogglesFixture(true),
+			Check:  checkGithubOrgNotificationSettingsAddedToggles(backend, true),
+		},
+		resource.TestStep{
+			Config:   githubOrgNotificationSettingsAddedTogglesFixture(true),
+			PlanOnly: true,
+		},
+		resource.TestStep{
+			Config: githubOrgNotificationSettingsAddedTogglesFixture(false),
+			Check:  checkGithubOrgNotificationSettingsAddedToggles(backend, false),
+		},
+	)
+}
+
+// TestAccGithubOrgNotificationSettingsAddedTogglesOmitted leaves the added
+// toggles out of the configuration: they default to false and are written as
+// "false", replacing whatever was switched on in the console.
+func TestAccGithubOrgNotificationSettingsAddedTogglesOmitted(t *testing.T) {
+	seed := map[string]any{}
+	for _, apiName := range githubOrgNotificationSettingsAddedToggles {
+		seed[apiName] = "true"
+	}
+	backend := newFakeGithubNotificationSettingsBackend(seed)
+
+	testAccGithubOrgNotificationSettings(t, backend,
+		resource.TestStep{
+			Config: githubOrgNotificationSettingsFixture(""),
+			Check:  checkGithubOrgNotificationSettingsAddedToggles(backend, false),
+		},
+		resource.TestStep{
+			Config:   githubOrgNotificationSettingsFixture(""),
+			PlanOnly: true,
+		},
+	)
+}
+
+// TestAccGithubOrgNotificationSettingsAddedTogglesDestroy checks that the
+// destroy at the end of the test writes "false" for every added toggle.
+func TestAccGithubOrgNotificationSettingsAddedTogglesDestroy(t *testing.T) {
+	backend := newFakeGithubNotificationSettingsBackend(nil)
+
+	testAccGithubOrgNotificationSettings(t, backend, resource.TestStep{
+		Config: githubOrgNotificationSettingsAddedTogglesFixture(true),
+		Check:  checkGithubOrgNotificationSettingsAddedToggles(backend, true),
+	})
+
+	for _, apiName := range githubOrgNotificationSettingsAddedToggles {
+		if got := backend.storedString(apiName); got != "false" {
+			t.Errorf("after destroy %s = %q, want %q", apiName, got, "false")
+		}
+	}
+}
+
+// githubOrgNotificationSettingsSchemaV2Provider is the last release with
+// schema version 2, before the toggles added in version 3.
+var githubOrgNotificationSettingsSchemaV2Provider = map[string]resource.ExternalProvider{
+	"stepsecurity": {Source: "step-security/stepsecurity", VersionConstraint: "0.0.52"},
+}
+
+// TestAccGithubOrgNotificationSettingsUpgradeFromSchemaV2 applies with the last
+// release before the added toggles and checks that this version plans no
+// changes for that state, then that the toggles can be switched on.
+func TestAccGithubOrgNotificationSettingsUpgradeFromSchemaV2(t *testing.T) {
+	backend := newFakeGithubNotificationSettingsBackend(nil)
+	config := githubOrgNotificationSettingsFixture("")
+
+	testAccGithubOrgNotificationSettingsSteps(t, backend,
+		resource.TestStep{
+			ExternalProviders: githubOrgNotificationSettingsSchemaV2Provider,
+			Config:            config,
+		},
+		resource.TestStep{
+			ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+			Config:                   config,
+			PlanOnly:                 true,
+		},
+		resource.TestStep{
+			ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+			Config:                   githubOrgNotificationSettingsAddedTogglesFixture(true),
+			Check:                    checkGithubOrgNotificationSettingsAddedToggles(backend, true),
+		},
+	)
+}
