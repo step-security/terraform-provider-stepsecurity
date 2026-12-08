@@ -509,18 +509,31 @@ func TestAccGithubOrgNotificationSettingsUpgradeFromRelease(t *testing.T) {
 	)
 }
 
-// githubOrgNotificationSettingsAddedToggles maps the notification_events
-// toggles added in schema version 3 to the API fields they write.
-var githubOrgNotificationSettingsAddedToggles = map[string]string{
-	"pat_revocation":               "notifyForPATRevocation",
-	"pat_abuse_detected":           "notifyForPATAbuseDetection",
-	"malicious_file_detected":      "notifyForMaliciousFileDetection",
-	"secret_exfiltration_detected": "notifyForSecretExfilDetection",
+// githubOrgNotificationSettingsAddedToggle is a notification_events toggle
+// added in schema version 3 and the API field it writes.
+type githubOrgNotificationSettingsAddedToggle struct {
+	name    string
+	apiName string
 }
 
-// githubOrgNotificationSettingsAddedTogglesFixture sets every toggle added in
-// schema version 3 to value.
-func githubOrgNotificationSettingsAddedTogglesFixture(value bool) string {
+// githubOrgNotificationSettingsAddedToggles are the toggles added in schema
+// version 3. They adopt the organization's stored value when omitted.
+var githubOrgNotificationSettingsAddedToggles = []githubOrgNotificationSettingsAddedToggle{
+	{"pat_revocation", "notifyForPATRevocation"},
+	{"pat_abuse_detected", "notifyForPATAbuseDetection"},
+	{"malicious_file_detected", "notifyForMaliciousFileDetection"},
+	{"secret_exfiltration_detected", "notifyForSecretExfilDetection"},
+}
+
+// githubOrgNotificationSettingsAddedTogglesFixture renders the resource with
+// the given added toggles set; toggles missing from values are omitted.
+func githubOrgNotificationSettingsAddedTogglesFixture(values map[string]bool) string {
+	var lines strings.Builder
+	for _, toggle := range githubOrgNotificationSettingsAddedToggles {
+		if value, ok := values[toggle.name]; ok {
+			fmt.Fprintf(&lines, "    %-28s = %t\n", toggle.name, value)
+		}
+	}
 	return fmt.Sprintf(`
 resource "stepsecurity_github_org_notification_settings" "test" {
   owner = "step-terraform-tests"
@@ -530,74 +543,147 @@ resource "stepsecurity_github_org_notification_settings" "test" {
   }
 
   notification_events = {
-    domain_blocked               = true
-    pat_revocation               = %[1]t
-    pat_abuse_detected           = %[1]t
-    malicious_file_detected      = %[1]t
-    secret_exfiltration_detected = %[1]t
-  }
+    domain_blocked = true
+%s  }
 }
-`, value)
+`, lines.String())
 }
 
-// checkGithubOrgNotificationSettingsAddedToggles checks both state and what
-// reached the API for every toggle added in schema version 3.
-func checkGithubOrgNotificationSettingsAddedToggles(backend *fakeGithubNotificationSettingsBackend, value bool) resource.TestCheckFunc {
-	want := fmt.Sprintf("%t", value)
+// githubOrgNotificationSettingsAllAddedToggles sets every added toggle to value.
+func githubOrgNotificationSettingsAllAddedToggles(value bool) map[string]bool {
+	values := map[string]bool{}
+	for _, toggle := range githubOrgNotificationSettingsAddedToggles {
+		values[toggle.name] = value
+	}
+	return values
+}
+
+// checkGithubOrgNotificationSettingsAddedToggles checks state and the stored
+// API value of each toggle in want. An API value of "" stands for a field the
+// backend never stored, which reads as false.
+func checkGithubOrgNotificationSettingsAddedToggles(backend *fakeGithubNotificationSettingsBackend, want map[string]bool, wantAPI map[string]string) resource.TestCheckFunc {
 	checks := []resource.TestCheckFunc{}
-	for name, apiName := range githubOrgNotificationSettingsAddedToggles {
-		checks = append(checks, resource.TestCheckResourceAttr("stepsecurity_github_org_notification_settings.test", "notification_events."+name, want))
-		apiName := apiName
-		checks = append(checks, func(*terraform.State) error {
-			if got := backend.storedString(apiName); got != want {
-				return fmt.Errorf("%s = %q, want %q", apiName, got, want)
-			}
-			return nil
-		})
+	for _, toggle := range githubOrgNotificationSettingsAddedToggles {
+		toggle := toggle
+		if value, ok := want[toggle.name]; ok {
+			checks = append(checks, resource.TestCheckResourceAttr("stepsecurity_github_org_notification_settings.test", "notification_events."+toggle.name, fmt.Sprintf("%t", value)))
+		}
+		if value, ok := wantAPI[toggle.name]; ok {
+			checks = append(checks, func(*terraform.State) error {
+				if got := backend.storedString(toggle.apiName); got != value {
+					return fmt.Errorf("%s = %q, want %q", toggle.apiName, got, value)
+				}
+				return nil
+			})
+		}
 	}
 	return resource.ComposeAggregateTestCheckFunc(checks...)
 }
 
-// TestAccGithubOrgNotificationSettingsAddedToggles switches the revocation
-// digest, token abuse, malicious file and secret exfiltration toggles on and
-// off, checking what reaches the API and that the plan settles each time.
+// apiValues renders want as the strings the API stores.
+func apiValues(want map[string]bool) map[string]string {
+	out := map[string]string{}
+	for name, value := range want {
+		out[name] = fmt.Sprintf("%t", value)
+	}
+	return out
+}
+
+// TestAccGithubOrgNotificationSettingsAddedToggles sets the added toggles to a
+// different combination in each step, so every pair of toggles differs in at
+// least one step and a toggle wired to another's API field fails.
 func TestAccGithubOrgNotificationSettingsAddedToggles(t *testing.T) {
 	backend := newFakeGithubNotificationSettingsBackend(nil)
 
+	first := map[string]bool{
+		"pat_revocation":               false,
+		"pat_abuse_detected":           true,
+		"malicious_file_detected":      false,
+		"secret_exfiltration_detected": true,
+	}
+	second := map[string]bool{
+		"pat_revocation":               false,
+		"pat_abuse_detected":           false,
+		"malicious_file_detected":      true,
+		"secret_exfiltration_detected": true,
+	}
+
 	testAccGithubOrgNotificationSettings(t, backend,
 		resource.TestStep{
-			Config: githubOrgNotificationSettingsAddedTogglesFixture(true),
-			Check:  checkGithubOrgNotificationSettingsAddedToggles(backend, true),
+			Config: githubOrgNotificationSettingsAddedTogglesFixture(first),
+			Check:  checkGithubOrgNotificationSettingsAddedToggles(backend, first, apiValues(first)),
 		},
 		resource.TestStep{
-			Config:   githubOrgNotificationSettingsAddedTogglesFixture(true),
+			Config:   githubOrgNotificationSettingsAddedTogglesFixture(first),
 			PlanOnly: true,
 		},
 		resource.TestStep{
-			Config: githubOrgNotificationSettingsAddedTogglesFixture(false),
-			Check:  checkGithubOrgNotificationSettingsAddedToggles(backend, false),
+			Config: githubOrgNotificationSettingsAddedTogglesFixture(second),
+			Check:  checkGithubOrgNotificationSettingsAddedToggles(backend, second, apiValues(second)),
+		},
+		resource.TestStep{
+			Config:   githubOrgNotificationSettingsAddedTogglesFixture(second),
+			PlanOnly: true,
 		},
 	)
 }
 
-// TestAccGithubOrgNotificationSettingsAddedTogglesOmitted leaves the added
-// toggles out of the configuration: they default to false and are written as
-// "false", replacing whatever was switched on in the console.
-func TestAccGithubOrgNotificationSettingsAddedTogglesOmitted(t *testing.T) {
-	seed := map[string]any{}
-	for _, apiName := range githubOrgNotificationSettingsAddedToggles {
-		seed[apiName] = "true"
+// TestAccGithubOrgNotificationSettingsAddedTogglesOmittedAdopts creates the
+// resource with the added toggles omitted for an organization that already
+// has some of them switched on: their stored values are kept and adopted into
+// state, and the plan settles.
+func TestAccGithubOrgNotificationSettingsAddedTogglesOmittedAdopts(t *testing.T) {
+	backend := newFakeGithubNotificationSettingsBackend(map[string]any{
+		"notifyForPATRevocation":          "true",
+		"notifyForPATAbuseDetection":      "false",
+		"notifyForMaliciousFileDetection": "true",
+		// notifyForSecretExfilDetection never stored: reads as off.
+	})
+	wantState := map[string]bool{
+		"pat_revocation":               true,
+		"pat_abuse_detected":           false,
+		"malicious_file_detected":      true,
+		"secret_exfiltration_detected": false,
 	}
-	backend := newFakeGithubNotificationSettingsBackend(seed)
+	wantAPI := map[string]string{
+		"pat_revocation":               "true",
+		"pat_abuse_detected":           "false",
+		"malicious_file_detected":      "true",
+		"secret_exfiltration_detected": "",
+	}
 
 	testAccGithubOrgNotificationSettings(t, backend,
 		resource.TestStep{
-			Config: githubOrgNotificationSettingsFixture(""),
-			Check:  checkGithubOrgNotificationSettingsAddedToggles(backend, false),
+			Config: githubOrgNotificationSettingsAddedTogglesFixture(nil),
+			Check:  checkGithubOrgNotificationSettingsAddedToggles(backend, wantState, wantAPI),
 		},
 		resource.TestStep{
-			Config:   githubOrgNotificationSettingsFixture(""),
+			Config:   githubOrgNotificationSettingsAddedTogglesFixture(nil),
 			PlanOnly: true,
+		},
+	)
+}
+
+// TestAccGithubOrgNotificationSettingsAddedTogglesRemovedKeepsValue removes the
+// added toggles from configuration after setting them: the plan is empty and
+// the stored values stay as they were.
+func TestAccGithubOrgNotificationSettingsAddedTogglesRemovedKeepsValue(t *testing.T) {
+	backend := newFakeGithubNotificationSettingsBackend(nil)
+	on := githubOrgNotificationSettingsAllAddedToggles(true)
+
+	testAccGithubOrgNotificationSettings(t, backend,
+		resource.TestStep{
+			Config: githubOrgNotificationSettingsAddedTogglesFixture(on),
+			Check:  checkGithubOrgNotificationSettingsAddedToggles(backend, on, apiValues(on)),
+		},
+		resource.TestStep{
+			Config:   githubOrgNotificationSettingsAddedTogglesFixture(nil),
+			PlanOnly: true,
+		},
+		resource.TestStep{
+			// Changing another event forces a write with the toggles omitted.
+			Config: strings.Replace(githubOrgNotificationSettingsAddedTogglesFixture(nil), "domain_blocked = true", "domain_blocked = false", 1),
+			Check:  checkGithubOrgNotificationSettingsAddedToggles(backend, on, apiValues(on)),
 		},
 	)
 }
@@ -606,15 +692,16 @@ func TestAccGithubOrgNotificationSettingsAddedTogglesOmitted(t *testing.T) {
 // destroy at the end of the test writes "false" for every added toggle.
 func TestAccGithubOrgNotificationSettingsAddedTogglesDestroy(t *testing.T) {
 	backend := newFakeGithubNotificationSettingsBackend(nil)
+	on := githubOrgNotificationSettingsAllAddedToggles(true)
 
 	testAccGithubOrgNotificationSettings(t, backend, resource.TestStep{
-		Config: githubOrgNotificationSettingsAddedTogglesFixture(true),
-		Check:  checkGithubOrgNotificationSettingsAddedToggles(backend, true),
+		Config: githubOrgNotificationSettingsAddedTogglesFixture(on),
+		Check:  checkGithubOrgNotificationSettingsAddedToggles(backend, on, apiValues(on)),
 	})
 
-	for _, apiName := range githubOrgNotificationSettingsAddedToggles {
-		if got := backend.storedString(apiName); got != "false" {
-			t.Errorf("after destroy %s = %q, want %q", apiName, got, "false")
+	for _, toggle := range githubOrgNotificationSettingsAddedToggles {
+		if got := backend.storedString(toggle.apiName); got != "false" {
+			t.Errorf("after destroy %s = %q, want %q", toggle.apiName, got, "false")
 		}
 	}
 }
@@ -631,6 +718,7 @@ var githubOrgNotificationSettingsSchemaV2Provider = map[string]resource.External
 func TestAccGithubOrgNotificationSettingsUpgradeFromSchemaV2(t *testing.T) {
 	backend := newFakeGithubNotificationSettingsBackend(nil)
 	config := githubOrgNotificationSettingsFixture("")
+	on := githubOrgNotificationSettingsAllAddedToggles(true)
 
 	testAccGithubOrgNotificationSettingsSteps(t, backend,
 		resource.TestStep{
@@ -644,8 +732,60 @@ func TestAccGithubOrgNotificationSettingsUpgradeFromSchemaV2(t *testing.T) {
 		},
 		resource.TestStep{
 			ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-			Config:                   githubOrgNotificationSettingsAddedTogglesFixture(true),
-			Check:                    checkGithubOrgNotificationSettingsAddedToggles(backend, true),
+			Config:                   githubOrgNotificationSettingsAddedTogglesFixture(on),
+			Check:                    checkGithubOrgNotificationSettingsAddedToggles(backend, on, apiValues(on)),
+		},
+	)
+}
+
+// TestAccGithubOrgNotificationSettingsUpgradeFromSchemaV2InstallDefaults
+// upgrades an organization seeded the way a new installation is, with secret
+// exfiltration notifications on, and with the revocation digest switched on in
+// the console. The last release never wrote either; this version must plan no
+// changes for them and keep them on through the next apply.
+func TestAccGithubOrgNotificationSettingsUpgradeFromSchemaV2InstallDefaults(t *testing.T) {
+	backend := newFakeGithubNotificationSettingsBackend(map[string]any{
+		"notifyWhenDomainBlocked":       "true",
+		"notifyForSecretExfilDetection": "true",
+		"notifyForPATRevocation":        "true",
+	})
+	config := githubOrgNotificationSettingsFixture("")
+	kept := map[string]bool{
+		"pat_revocation":               true,
+		"pat_abuse_detected":           false,
+		"malicious_file_detected":      false,
+		"secret_exfiltration_detected": true,
+	}
+	// An omitted toggle keeps the value refreshed into state, so an update
+	// writes the never-stored ones back as "false", which reads the same as
+	// absent.
+	keptAPI := map[string]string{
+		"pat_revocation":               "true",
+		"pat_abuse_detected":           "false",
+		"malicious_file_detected":      "false",
+		"secret_exfiltration_detected": "true",
+	}
+
+	testAccGithubOrgNotificationSettingsSteps(t, backend,
+		resource.TestStep{
+			ExternalProviders: githubOrgNotificationSettingsSchemaV2Provider,
+			Config:            config,
+		},
+		resource.TestStep{
+			ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+			Config:                   config,
+			PlanOnly:                 true,
+		},
+		resource.TestStep{
+			// Changing another event forces a write with the toggles omitted.
+			ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+			Config:                   strings.Replace(config, "domain_blocked          = true", "domain_blocked          = false", 1),
+			Check:                    checkGithubOrgNotificationSettingsAddedToggles(backend, kept, keptAPI),
+		},
+		resource.TestStep{
+			ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+			Config:                   strings.Replace(config, "domain_blocked          = true", "domain_blocked          = false", 1),
+			PlanOnly:                 true,
 		},
 	)
 }
