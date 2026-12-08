@@ -157,6 +157,10 @@ func (d *githubRunPoliciesDataSource) Schema(_ context.Context, _ datasource.Sch
 									Computed:            true,
 									MarkdownDescription: "Set of custom actions accepted as Harden Runner equivalents (in addition to `step-security/harden-runner`).",
 								},
+								"harden_runner_standard_runner_labels": schema.BoolAttribute{
+									Computed:            true,
+									MarkdownDescription: "Whether the Harden Runner policy targets the GitHub-hosted standard runner label set. Null when never set, in which case Harden Runner targeting follows `enable_standard_runner_labels`.",
+								},
 								"enable_runs_on_policy": schema.BoolAttribute{
 									Computed:            true,
 									MarkdownDescription: "Whether the runs-on policy is enabled.",
@@ -354,6 +358,7 @@ func (d *githubRunPoliciesDataSource) Read(ctx context.Context, req datasource.R
 		policyConfigAttrs["prejob_allowed_runner_labels"] = stringSetValueOrNull(policy.PolicyConfig.PrejobAllowedRunnerLabels, &labelDiags)
 		policyConfigAttrs["prejob_disallowed_runner_labels"] = stringSetValueOrNull(policy.PolicyConfig.PrejobDisallowedRunnerLabels, &labelDiags)
 		policyConfigAttrs["runner_label_requirements"] = flattenRunnerLabelRequirements(ctx, policy.PolicyConfig.RunnerLabelRequirements, nil, &labelDiags)
+		policyConfigAttrs["harden_runner_standard_runner_labels"] = types.BoolPointerValue(policy.PolicyConfig.HardenRunnerStandardRunnerLabels)
 		resp.Diagnostics.Append(labelDiags...)
 
 		// Handle allowed actions map
@@ -495,6 +500,8 @@ func (d *githubRunPoliciesDataSource) Read(ctx context.Context, req datasource.R
 			"prejob_allowed_runner_labels":      types.SetType{ElemType: types.StringType},
 			"prejob_disallowed_runner_labels":   types.SetType{ElemType: types.StringType},
 			"runner_label_requirements":         types.ListType{ElemType: runnerLabelRequirementObjectType},
+
+			"harden_runner_standard_runner_labels": types.BoolType,
 		}
 
 		policyConfigObj, _ := types.ObjectValue(policyConfigAttrTypes, policyConfigAttrs)
@@ -580,6 +587,8 @@ func (d *githubRunPoliciesDataSource) Read(ctx context.Context, req datasource.R
 			"prejob_allowed_runner_labels":      types.SetType{ElemType: types.StringType},
 			"prejob_disallowed_runner_labels":   types.SetType{ElemType: types.StringType},
 			"runner_label_requirements":         types.ListType{ElemType: runnerLabelRequirementObjectType},
+
+			"harden_runner_standard_runner_labels": types.BoolType,
 		}},
 	}
 

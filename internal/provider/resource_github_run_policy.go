@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
@@ -94,6 +95,8 @@ type policyConfigModel struct {
 	PrejobAllowedRunnerLabels      types.Set    `tfsdk:"prejob_allowed_runner_labels"`
 	PrejobDisallowedRunnerLabels   types.Set    `tfsdk:"prejob_disallowed_runner_labels"`
 	RunnerLabelRequirements        types.List   `tfsdk:"runner_label_requirements"`
+
+	HardenRunnerStandardRunnerLabels types.Bool `tfsdk:"harden_runner_standard_runner_labels"`
 }
 
 // runnerLabelRequirementObjectType is the element type of runner_label_requirements.
@@ -116,6 +119,16 @@ type runnerLabelRequirementModel struct {
 	IfLabelMatches types.String `tfsdk:"if_label_matches"`
 	RequireLabels  types.Set    `tfsdk:"require_labels"`
 	ForbidLabels   types.Set    `tfsdk:"forbid_labels"`
+}
+
+// knownBoolPointer returns nil for a null or unknown value, so the request omits
+// the field and the backend keeps its fallback.
+func knownBoolPointer(v types.Bool) *bool {
+	if v.IsNull() || v.IsUnknown() {
+		return nil
+	}
+	b := v.ValueBool()
+	return &b
 }
 
 // stringSetValueOrNull converts a server string slice into a Set, null when empty
@@ -322,6 +335,14 @@ func (r *githubRunPolicyResource) Schema(_ context.Context, _ resource.SchemaReq
 						Optional:            true,
 						MarkdownDescription: "Set of custom actions accepted as Harden Runner equivalents (in addition to `step-security/harden-runner`).",
 					},
+					"harden_runner_standard_runner_labels": schema.BoolAttribute{
+						Optional:            true,
+						Computed:            true,
+						MarkdownDescription: "Whether the Harden Runner policy targets the GitHub-hosted standard runner label set (ubuntu-latest, windows-latest, macos-*, arm variants, ...; kept up to date automatically) in addition to `harden_runner_target_labels`. Set this to choose Harden Runner targeting independently of the runs-on policy. When unset, Harden Runner targeting follows `enable_standard_runner_labels`. Omitting the attribute leaves any existing backend value untouched.",
+						PlanModifiers: []planmodifier.Bool{
+							boolplanmodifier.UseStateForUnknown(),
+						},
+					},
 					"enable_runs_on_policy": schema.BoolAttribute{
 						Optional:            true,
 						Computed:            true,
@@ -337,7 +358,7 @@ func (r *githubRunPolicyResource) Schema(_ context.Context, _ resource.SchemaReq
 						Optional:            true,
 						Computed:            true,
 						Default:             booldefault.StaticBool(false),
-						MarkdownDescription: "When true, the GitHub-hosted standard runner label set (ubuntu-latest, windows-latest, macos-*, arm variants, ...; kept up to date automatically) is added to `disallowed_runner_labels` (runs-on policy) and `harden_runner_target_labels` (Harden Runner policy) at evaluation time.",
+						MarkdownDescription: "When true, the GitHub-hosted standard runner label set (ubuntu-latest, windows-latest, macos-*, arm variants, ...; kept up to date automatically) is added at evaluation time to `disallowed_runner_labels` (runs-on deny-list mode), to `allowed_runner_labels` (runs-on allow-list mode) and, unless `harden_runner_standard_runner_labels` is set, to `harden_runner_target_labels` (Harden Runner policy).",
 					},
 					"enable_secrets_policy": schema.BoolAttribute{
 						Optional:            true,
@@ -575,6 +596,10 @@ func (r *githubRunPolicyResource) Create(ctx context.Context, req resource.Creat
 			EnforceAgenticWorkflows:        policyConfig.EnforceAgenticWorkflows.ValueBool(),
 			SecretsAnalyzeDefaultBranch:    policyConfig.SecretsAnalyzeDefaultBranch.ValueBool(),
 			EnforceMethod:                  policyConfig.EnforceMethod.ValueString(),
+
+			// The PUT replaces the whole policy; UseStateForUnknown keeps an omitted
+			// value in the plan so it is sent back unchanged.
+			HardenRunnerStandardRunnerLabels: knownBoolPointer(policyConfig.HardenRunnerStandardRunnerLabels),
 		},
 	}
 
@@ -853,6 +878,10 @@ func (r *githubRunPolicyResource) Update(ctx context.Context, req resource.Updat
 			EnforceAgenticWorkflows:        policyConfig.EnforceAgenticWorkflows.ValueBool(),
 			SecretsAnalyzeDefaultBranch:    policyConfig.SecretsAnalyzeDefaultBranch.ValueBool(),
 			EnforceMethod:                  policyConfig.EnforceMethod.ValueString(),
+
+			// The PUT replaces the whole policy; UseStateForUnknown keeps an omitted
+			// value in the plan so it is sent back unchanged.
+			HardenRunnerStandardRunnerLabels: knownBoolPointer(policyConfig.HardenRunnerStandardRunnerLabels),
 		},
 	}
 
@@ -1146,6 +1175,8 @@ func (r *githubRunPolicyResource) updateModelFromAPI(ctx context.Context, model 
 		"enforce_agentic_workflows":         types.BoolValue(policy.PolicyConfig.EnforceAgenticWorkflows),
 		"secrets_analyze_default_branch":    types.BoolValue(policy.PolicyConfig.SecretsAnalyzeDefaultBranch),
 		"enforce_method":                    types.StringValue(policy.PolicyConfig.EnforceMethod),
+
+		"harden_runner_standard_runner_labels": types.BoolPointerValue(policy.PolicyConfig.HardenRunnerStandardRunnerLabels),
 	}
 
 	// Handle allowed actions map
@@ -1352,6 +1383,8 @@ func (r *githubRunPolicyResource) updateModelFromAPI(ctx context.Context, model 
 		"prejob_allowed_runner_labels":      types.SetType{ElemType: types.StringType},
 		"prejob_disallowed_runner_labels":   types.SetType{ElemType: types.StringType},
 		"runner_label_requirements":         types.ListType{ElemType: runnerLabelRequirementObjectType},
+
+		"harden_runner_standard_runner_labels": types.BoolType,
 	}
 
 	policyConfigObj, objDiags := types.ObjectValue(policyConfigAttrTypes, policyConfigAttrs)

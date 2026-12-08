@@ -819,6 +819,8 @@ func testRunPolicyConfigObjectValue(policyConfig policyConfigModel) types.Object
 		"prejob_allowed_runner_labels":      types.SetType{ElemType: types.StringType},
 		"prejob_disallowed_runner_labels":   types.SetType{ElemType: types.StringType},
 		"runner_label_requirements":         types.ListType{ElemType: runnerLabelRequirementObjectType},
+
+		"harden_runner_standard_runner_labels": types.BoolType,
 	}, map[string]attr.Value{
 		"owner":                             policyConfig.Owner,
 		"name":                              policyConfig.Name,
@@ -850,6 +852,8 @@ func testRunPolicyConfigObjectValue(policyConfig policyConfigModel) types.Object
 		"prejob_allowed_runner_labels":      prejobAllowedRunnerLabels,
 		"prejob_disallowed_runner_labels":   prejobDisallowedRunnerLabels,
 		"runner_label_requirements":         runnerLabelRequirements,
+
+		"harden_runner_standard_runner_labels": policyConfig.HardenRunnerStandardRunnerLabels,
 	})
 }
 
