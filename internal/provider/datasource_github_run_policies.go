@@ -145,7 +145,7 @@ func (d *githubRunPoliciesDataSource) Schema(_ context.Context, _ datasource.Sch
 								"harden_runner_target_labels": schema.SetAttribute{
 									ElementType:         types.StringType,
 									Computed:            true,
-									MarkdownDescription: "Set of runner labels that target Harden Runner enforcement. When `enable_harden_runner_policy` is true, an empty set means the policy applies to every job; a non-empty set filters to jobs whose `runs-on` matches at least one label. When the policy is disabled, this attribute is null.",
+									MarkdownDescription: "Set of runner labels that target Harden Runner enforcement. When `enable_harden_runner_policy` is true, an empty set means the policy applies to every job; a non-empty set filters to jobs whose `runs-on` labels or runner group match at least one entry (`*` wildcard, case-insensitive). When the policy is disabled, this attribute is null.",
 								},
 								"harden_runner_excluded_labels": schema.SetAttribute{
 									ElementType:         types.StringType,
