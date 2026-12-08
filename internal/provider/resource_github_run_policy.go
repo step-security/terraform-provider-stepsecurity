@@ -316,7 +316,7 @@ func (r *githubRunPolicyResource) Schema(_ context.Context, _ resource.SchemaReq
 					"harden_runner_target_labels": schema.SetAttribute{
 						ElementType:         types.StringType,
 						Optional:            true,
-						MarkdownDescription: "Set of runner labels that target Harden Runner enforcement. Set to `[]` to apply the policy to every job; set a non-empty list to filter to jobs whose `runs-on` labels or runner group match at least one entry. Entries support a `*` wildcard (e.g. `namespace-profile-*`) and match case-insensitively. Omitting the attribute leaves any existing backend value untouched (additive-only).",
+						MarkdownDescription: "Set of runner labels that target Harden Runner enforcement. Set to `[]` to apply the policy to every job; set a non-empty list to filter to jobs whose `runs-on` labels or runner group match at least one entry. Entries support a `*` wildcard (e.g. `namespace-profile-*`) and match case-insensitively. A job whose `runs-on` is chosen at run time (a matrix, a variable or an earlier job's output) is matched on the runner GitHub resolves for it. Omitting the attribute leaves any existing backend value untouched (additive-only).",
 					},
 					"harden_runner_excluded_labels": schema.SetAttribute{
 						ElementType:         types.StringType,
