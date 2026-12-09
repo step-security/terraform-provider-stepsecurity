@@ -453,7 +453,7 @@ func (r *githubRunPolicyResource) Schema(_ context.Context, _ resource.SchemaReq
 						Optional:            true,
 						Computed:            true,
 						Default:             stringdefault.StaticString(""),
-						MarkdownDescription: "How a blocked run is stopped. `api` (the default; an empty string is treated the same) cancels via the GitHub API. `prejob` defers cancellation to the StepSecurity prejob hook on the runner for eligible runs; standard GitHub-hosted runners always fall back to API cancellation.",
+						MarkdownDescription: "How a blocked run is stopped. `api` (the default; an empty string is treated the same) cancels via the GitHub API. `prejob` defers cancellation to the StepSecurity prejob hook on the runner for eligible runs; standard GitHub-hosted runners always fall back to API cancellation. Harden Runner violations are always cancelled via the API: the runners that policy covers have no prejob hook.",
 						Validators: []validator.String{
 							stringvalidator.OneOf("", "api", "prejob"),
 						},

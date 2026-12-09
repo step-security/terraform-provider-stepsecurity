@@ -235,7 +235,7 @@ func (d *githubRunPoliciesDataSource) Schema(_ context.Context, _ datasource.Sch
 								},
 								"enforce_method": schema.StringAttribute{
 									Computed:            true,
-									MarkdownDescription: "How a blocked run is stopped: `api` (default; empty string treated the same) cancels via the GitHub API, `prejob` defers cancellation to the StepSecurity prejob hook for eligible runs.",
+									MarkdownDescription: "How a blocked run is stopped: `api` (default; empty string treated the same) cancels via the GitHub API, `prejob` defers cancellation to the StepSecurity prejob hook for eligible runs (Harden Runner violations are always cancelled via the API).",
 								},
 								"prejob_allowed_runner_labels": schema.SetAttribute{
 									ElementType:         types.StringType,
