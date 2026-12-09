@@ -170,6 +170,7 @@ func TestGithubRunPoliciesDataSource_ReadMapsHardenRunnerFields(t *testing.T) {
 	ctx := context.Background()
 	labels := []string{"ubuntu-step-security", "linux-secure"}
 	customActions := []string{"my-org/harden-runner", "octo/harden-runner-action"}
+	hardenRunnerStandard := false
 	now := time.Date(2024, 3, 4, 5, 6, 7, 0, time.UTC)
 
 	mockClient := &stepsecurityapi.MockStepSecurityClient{}
@@ -193,6 +194,8 @@ func TestGithubRunPoliciesDataSource_ReadMapsHardenRunnerFields(t *testing.T) {
 					EnableHardenRunnerPolicy:  true,
 					HardenRunnerTargetLabels:  labels,
 					HardenRunnerCustomActions: customActions,
+
+					HardenRunnerStandardRunnerLabels: &hardenRunnerStandard,
 				},
 			},
 		}, nil).
@@ -230,6 +233,9 @@ func TestGithubRunPoliciesDataSource_ReadMapsHardenRunnerFields(t *testing.T) {
 	assert.True(t, policyConfig.EnableHardenRunnerPolicy.ValueBool())
 	assert.ElementsMatch(t, labels, setStrings(t, policyConfig.HardenRunnerTargetLabels))
 	assert.ElementsMatch(t, customActions, setStrings(t, policyConfig.HardenRunnerCustomActions))
+	// An explicit false is kept apart from "never set" (null).
+	assert.False(t, policyConfig.HardenRunnerStandardRunnerLabels.IsNull())
+	assert.False(t, policyConfig.HardenRunnerStandardRunnerLabels.ValueBool())
 }
 
 func TestGithubRunPoliciesDataSource_ReadEmptyLabelsSurfaceAsEmptySet(t *testing.T) {
@@ -372,6 +378,8 @@ type githubRunPolicyDataSourcePolicyConfigModel struct {
 	PrejobAllowedRunnerLabels      types.Set    `tfsdk:"prejob_allowed_runner_labels"`
 	PrejobDisallowedRunnerLabels   types.Set    `tfsdk:"prejob_disallowed_runner_labels"`
 	RunnerLabelRequirements        types.List   `tfsdk:"runner_label_requirements"`
+
+	HardenRunnerStandardRunnerLabels types.Bool `tfsdk:"harden_runner_standard_runner_labels"`
 }
 
 func testGithubRunPoliciesDataSourceSchema(t *testing.T) datasourceschema.Schema {
@@ -442,6 +450,8 @@ func testRunPolicyDataSourceAttrTypes() map[string]attr.Type {
 			"prejob_allowed_runner_labels":      types.SetType{ElemType: types.StringType},
 			"prejob_disallowed_runner_labels":   types.SetType{ElemType: types.StringType},
 			"runner_label_requirements":         types.ListType{ElemType: runnerLabelRequirementObjectType},
+
+			"harden_runner_standard_runner_labels": types.BoolType,
 		}},
 	}
 }

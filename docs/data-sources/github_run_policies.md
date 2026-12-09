@@ -225,10 +225,11 @@ Read-Only:
 - `enable_secrets_policy` (Boolean) Whether the secrets policy is enabled.
 - `enable_standard_runner_labels` (Boolean) Whether the GitHub-hosted standard runner label set is added to the policy labels at evaluation time.
 - `enforce_agentic_workflows` (Boolean) When true, the policy checks GitHub Agentic Workflows (gh-aw) compiled `*.lock.yml` files with gh-aw's job layout accepted; when false, it does not check them.
-- `enforce_method` (String) How a blocked run is stopped: `api` (default; empty string treated the same) cancels via the GitHub API, `prejob` defers cancellation to the StepSecurity prejob hook for eligible runs.
+- `enforce_method` (String) How a blocked run is stopped: `api` (default; empty string treated the same) cancels via the GitHub API, `prejob` defers cancellation to the StepSecurity prejob hook for eligible runs (Harden Runner violations are always cancelled via the API).
 - `harden_runner_custom_actions` (Set of String) Set of custom actions accepted as Harden Runner equivalents (in addition to `step-security/harden-runner`).
 - `harden_runner_excluded_labels` (Set of String) Set of runner labels excluded from Harden Runner enforcement, regardless of `harden_runner_target_labels`. Entries support a `*` wildcard and match case-insensitively. Null when no labels are excluded.
-- `harden_runner_target_labels` (Set of String) Set of runner labels that target Harden Runner enforcement. When `enable_harden_runner_policy` is true, an empty set means the policy applies to every job; a non-empty set filters to jobs whose `runs-on` matches at least one label. When the policy is disabled, this attribute is null.
+- `harden_runner_standard_runner_labels` (Boolean) Whether the Harden Runner policy targets the GitHub-hosted standard runner label set. Null when never set, in which case Harden Runner targeting follows `enable_standard_runner_labels`.
+- `harden_runner_target_labels` (Set of String) Set of runner labels that target Harden Runner enforcement. When `enable_harden_runner_policy` is true, an empty set means the policy applies to every job; a non-empty set filters to jobs whose `runs-on` labels or runner group match at least one entry (`*` wildcard, case-insensitive). When the policy is disabled, this attribute is null.
 - `is_dry_run` (Boolean) Whether this policy is in dry-run mode.
 - `name` (String) The name of the policy configuration.
 - `owner` (String) The owner of the policy configuration.
