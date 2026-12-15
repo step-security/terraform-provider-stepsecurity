@@ -47,6 +47,7 @@ resource "stepsecurity_github_org_notification_settings" "test-organization" {
     imposter_commits_detected             = true
     suspicious_network_call_detected      = true
     suspicious_process_events_detected    = true
+    agent_tampering_detected              = true
     harden_runner_config_changes_detected = true
     non_compliant_artifact_detected       = false
     run_blocked_by_policy                 = false
@@ -156,6 +157,7 @@ Optional:
 
 Optional:
 
+- `agent_tampering_detected` (Boolean) Notify, and export to the S3 and webhook integrations, when the Harden-Runner agent is tampered with during a run, for example stopped, killed or its DNS settings overwritten. The detection is recorded whatever this is set to.
 - `artifacts_secrets_detected` (Boolean) Notify when secrets are detected in the build artifacts
 - `baseline_check_failures` (Boolean) Notify when baseline PR checks fail
 - `domain_blocked` (Boolean) Notify when outbound traffic to a domain is blocked.
@@ -191,7 +193,7 @@ Required:
 
 Optional:
 
-- `events` (Set of String) Events this profile receives: `domain_blocked`, `new_endpoint_discovered`, `https_detections`, `suspicious_network_call_detected`, `suspicious_process_events_detected`, `secret_exfiltration_detected`, `secrets_detected`, `artifacts_secrets_detected`, `run_blocked_by_policy`, `baseline_check_failures`, `required_check_failures`, `optional_check_failures`, `non_compliant_artifact_detected`, and the PAT governance events `pat_max_age_violation`, `pat_no_expiry_violation`, `pat_over_scoped_violation`, `pat_unused_violation`, `pat_inactive_owner_violation`, `pat_expiry_reminder`, `pat_revocation`, `pat_abuse_detected` and `pat_new_token`. Names match `notification_events` where an event is in both. `file_overwrite` and `imposter_commits_detected` are not available on profiles.
+- `events` (Set of String) Events this profile receives: `domain_blocked`, `new_endpoint_discovered`, `https_detections`, `suspicious_network_call_detected`, `suspicious_process_events_detected`, `secret_exfiltration_detected`, `agent_tampering_detected`, `secrets_detected`, `artifacts_secrets_detected`, `run_blocked_by_policy`, `baseline_check_failures`, `required_check_failures`, `optional_check_failures`, `non_compliant_artifact_detected`, and the PAT governance events `pat_max_age_violation`, `pat_no_expiry_violation`, `pat_over_scoped_violation`, `pat_unused_violation`, `pat_inactive_owner_violation`, `pat_expiry_reminder`, `pat_revocation`, `pat_abuse_detected` and `pat_new_token`. Names match `notification_events` where an event is in both. `file_overwrite` and `imposter_commits_detected` are not available on profiles.
 - `threat_intel_level` (String) Threat Intel notifications for this profile: `off` (default), `all`, `name` or `version`, with the same meaning as the resource's `threat_intel.level`.
 
 Read-Only:

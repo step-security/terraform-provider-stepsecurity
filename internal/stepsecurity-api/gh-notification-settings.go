@@ -32,6 +32,7 @@ type NotificationSettings struct {
 	NotifyForImposterCommitsDetection string `json:"notifyForImposterCommitsDetection"`
 	NotifyForSuspiciousNetworkCall    string `json:"notifyForSuspiciousNetworkCall"`
 	NotifyForSuspiciousProcessEvents  string `json:"notifyForSuspiciousProcessEvents"`
+	NotifyForAgentTampered            string `json:"notifyForAgentTampered"`
 	NotifyForHardenRunnerConfigChange string `json:"notifyForHardenRunnerConfigChanged"`
 	NotifyForNonCompliantArtifacts    string `json:"notifyForNonCompliantArtifacts"`
 	NotifyForBlockedRunPolicy         string `json:"notifyForBlockedRunPolicy"`
@@ -184,6 +185,7 @@ func (c *APIClient) DeleteNotificationSettings(ctx context.Context, owner string
 			NotifyForImposterCommitsDetection:  "false",
 			NotifyForSuspiciousNetworkCall:     "false",
 			NotifyForSuspiciousProcessEvents:   "false",
+			NotifyForAgentTampered:             "false",
 			NotifyForHardenRunnerConfigChange:  "false",
 			NotifyForNonCompliantArtifacts:     "false",
 			NotifyForBlockedRunPolicy:          "false",

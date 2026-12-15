@@ -68,6 +68,7 @@ var orgProfileEvents = []orgProfileEvent{
 	{"suspicious_network_call_detected", "notifyForSuspiciousNetworkCall"},
 	{"suspicious_process_events_detected", "notifyForSuspiciousProcessEvents"},
 	{"secret_exfiltration_detected", "notifyForSecretExfilDetection"},
+	{"agent_tampering_detected", "notifyForAgentTampered"},
 	{"secrets_detected", "notifyForSecretsDetection"},
 	{"artifacts_secrets_detected", "notifyForArtifactSecretsDetection"},
 	{"run_blocked_by_policy", "notifyForBlockedRunPolicy"},
@@ -200,7 +201,7 @@ func orgProfilesSchemaAttribute() schema.ListNestedAttribute {
 	attributes["events"] = eventSetAttribute(
 		"Events this profile receives: `domain_blocked`, `new_endpoint_discovered`, `https_detections`, "+
 			"`suspicious_network_call_detected`, `suspicious_process_events_detected`, "+
-			"`secret_exfiltration_detected`, `secrets_detected`, `artifacts_secrets_detected`, "+
+			"`secret_exfiltration_detected`, `agent_tampering_detected`, `secrets_detected`, `artifacts_secrets_detected`, "+
 			"`run_blocked_by_policy`, `baseline_check_failures`, `required_check_failures`, "+
 			"`optional_check_failures`, `non_compliant_artifact_detected`, and the PAT governance events "+
 			"`pat_max_age_violation`, `pat_no_expiry_violation`, `pat_over_scoped_violation`, "+
