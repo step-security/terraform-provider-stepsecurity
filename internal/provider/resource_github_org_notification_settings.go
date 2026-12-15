@@ -167,7 +167,7 @@ func (r *GithubRepoNotificationSettingsResource) Schema(_ context.Context, _ res
 					"agent_tampering_detected": schema.BoolAttribute{
 						Optional:    true,
 						Computed:    true,
-						Description: "Notify, and export to the S3 and webhook integrations, when the Harden-Runner agent is tampered with during a run, for example stopped, killed or its DNS settings overwritten. The detection is recorded whatever this is set to.",
+						Description: "Notify, and export to the S3 and webhook integrations, when the Harden-Runner agent is tampered with during a run, for example stopped, killed or its DNS settings overwritten. Applies only to organizations where agent tampering detection is enabled; setting it to true for any other organization fails with an error. For an enabled organization, leaving it unset sends false and turns these notifications off.",
 						Default:     booldefault.StaticBool(false),
 					},
 					"harden_runner_config_changes_detected": schema.BoolAttribute{
