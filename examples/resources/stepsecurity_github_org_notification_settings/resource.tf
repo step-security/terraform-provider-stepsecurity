@@ -33,6 +33,7 @@ resource "stepsecurity_github_org_notification_settings" "test-organization" {
     imposter_commits_detected             = true
     suspicious_network_call_detected      = true
     suspicious_process_events_detected    = true
+    agent_tampering_detected              = true
     harden_runner_config_changes_detected = true
     non_compliant_artifact_detected       = false
     run_blocked_by_policy                 = false
