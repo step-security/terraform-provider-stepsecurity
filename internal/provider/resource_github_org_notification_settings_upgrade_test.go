@@ -1,8 +1,11 @@
 package provider
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
+
+	"github.com/hashicorp/terraform-plugin-framework/resource"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -52,6 +55,17 @@ func TestBackfillNotificationEventsAddedToggles(t *testing.T) {
 		assert.Equal(t, false, events[name], name)
 	}
 
+	// A version 3 state has every toggle but agent tampering.
+	v3 := []byte(`{"notification_events":{"secret_exfiltration_detected":true,"pat_new_token":true}}`)
+	upgraded, err = backfillNotificationEventsAddedToggles(v3)
+	require.NoError(t, err)
+	state = map[string]any{}
+	require.NoError(t, json.Unmarshal(upgraded, &state))
+	events = state["notification_events"].(map[string]any)
+	assert.Equal(t, false, events["agent_tampering_detected"])
+	assert.Equal(t, true, events["secret_exfiltration_detected"])
+	assert.Equal(t, true, events["pat_new_token"])
+
 	// No notification_events block: returned as is.
 	bare := []byte(`{"id":"test-org","notification_events":null}`)
 	upgraded, err = backfillNotificationEventsAddedToggles(bare)
@@ -60,4 +74,19 @@ func TestBackfillNotificationEventsAddedToggles(t *testing.T) {
 
 	_, err = backfillNotificationEventsAddedToggles([]byte(`not json`))
 	assert.Error(t, err)
+}
+
+// Every schema version before the current one must have an upgrader, or a state
+// written by that release fails to load.
+func TestGithubOrgNotificationSettingsUpgradersCoverEveryPriorVersion(t *testing.T) {
+	t.Parallel()
+
+	r := &GithubRepoNotificationSettingsResource{}
+	var resp resource.SchemaResponse
+	r.Schema(context.Background(), resource.SchemaRequest{}, &resp)
+	upgraders := r.UpgradeState(context.Background())
+	for v := int64(0); v < resp.Schema.Version; v++ {
+		assert.Contains(t, upgraders, v, "missing state upgrader for version %d", v)
+	}
+	assert.Equal(t, int64(4), resp.Schema.Version)
 }

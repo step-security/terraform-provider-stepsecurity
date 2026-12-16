@@ -54,10 +54,11 @@ func (r *GithubRepoNotificationSettingsResource) Metadata(_ context.Context, req
 func (r *GithubRepoNotificationSettingsResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		// Version 1 added the PAT toggles to notification_events, version 2 the
-		// new-token alert and version 3 the revocation digest, token abuse,
-		// malicious file and secret exfiltration toggles; UpgradeState backfills
-		// them so states written by earlier releases plan no changes.
-		Version: 3,
+		// new-token alert, version 3 the revocation digest, token abuse,
+		// malicious file and secret exfiltration toggles and version 4 agent
+		// tampering; UpgradeState backfills them so states written by earlier
+		// releases plan no changes.
+		Version: 4,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed: true,
@@ -166,6 +167,11 @@ func (r *GithubRepoNotificationSettingsResource) Schema(_ context.Context, _ res
 						Description: "Notify when suspicious process events are detected",
 						Default:     booldefault.StaticBool(false),
 					},
+					"agent_tampering_detected": adoptedNotificationEventAttribute(
+						"Notify, and export to the S3 and webhook integrations, when the Harden-Runner agent is tampered with during a run, for example stopped or killed. " +
+							"Applies only to organizations where agent tampering detection is enabled, and setting it to true for any other organization fails with an error. " +
+							"For an enabled organization the setting is on until it is turned off.",
+					),
 					"harden_runner_config_changes_detected": schema.BoolAttribute{
 						Optional:    true,
 						Computed:    true,
@@ -386,6 +392,7 @@ type githubNotificationEventsModel struct {
 	ImposterCommitsDetected           types.Bool `tfsdk:"imposter_commits_detected"`
 	SuspiciousNetworkCallDetected     types.Bool `tfsdk:"suspicious_network_call_detected"`
 	SuspiciousProcessEventsDetected   types.Bool `tfsdk:"suspicious_process_events_detected"`
+	AgentTamperingDetected            types.Bool `tfsdk:"agent_tampering_detected"`
 	HardenRunnerConfigChangesDetected types.Bool `tfsdk:"harden_runner_config_changes_detected"`
 	NonCompliantArtifactDetected      types.Bool `tfsdk:"non_compliant_artifact_detected"`
 	RunBlockedByPolicy                types.Bool `tfsdk:"run_blocked_by_policy"`
@@ -447,6 +454,7 @@ func (r *GithubRepoNotificationSettingsResource) Create(ctx context.Context, req
 			NotifyForImposterCommitsDetection:  utilities.ConvertBoolToString(events.ImposterCommitsDetected.ValueBool()),
 			NotifyForSuspiciousNetworkCall:     utilities.ConvertBoolToString(events.SuspiciousNetworkCallDetected.ValueBool()),
 			NotifyForSuspiciousProcessEvents:   utilities.ConvertBoolToString(events.SuspiciousProcessEventsDetected.ValueBool()),
+			NotifyForAgentTampered:             adoptedNotificationEventToAPI(events.AgentTamperingDetected),
 			NotifyForHardenRunnerConfigChange:  utilities.ConvertBoolToString(events.HardenRunnerConfigChangesDetected.ValueBool()),
 			NotifyForNonCompliantArtifacts:     utilities.ConvertBoolToString(events.NonCompliantArtifactDetected.ValueBool()),
 			NotifyForBlockedRunPolicy:          utilities.ConvertBoolToString(events.RunBlockedByPolicy.ValueBool()),
@@ -563,6 +571,7 @@ func (r *GithubRepoNotificationSettingsResource) Read(ctx context.Context, req r
 			"imposter_commits_detected":             types.BoolType,
 			"suspicious_network_call_detected":      types.BoolType,
 			"suspicious_process_events_detected":    types.BoolType,
+			"agent_tampering_detected":              types.BoolType,
 			"harden_runner_config_changes_detected": types.BoolType,
 			"non_compliant_artifact_detected":       types.BoolType,
 			"run_blocked_by_policy":                 types.BoolType,
@@ -591,6 +600,7 @@ func (r *GithubRepoNotificationSettingsResource) Read(ctx context.Context, req r
 			"imposter_commits_detected":             types.BoolValue(utilities.ConvertStringToBool(settings.NotifyForImposterCommitsDetection)),
 			"suspicious_network_call_detected":      types.BoolValue(utilities.ConvertStringToBool(settings.NotifyForSuspiciousNetworkCall)),
 			"suspicious_process_events_detected":    types.BoolValue(utilities.ConvertStringToBool(settings.NotifyForSuspiciousProcessEvents)),
+			"agent_tampering_detected":              types.BoolValue(utilities.ConvertStringToBool(settings.NotifyForAgentTampered)),
 			"harden_runner_config_changes_detected": types.BoolValue(utilities.ConvertStringToBool(settings.NotifyForHardenRunnerConfigChange)),
 			"non_compliant_artifact_detected":       types.BoolValue(utilities.ConvertStringToBool(settings.NotifyForNonCompliantArtifacts)),
 			"run_blocked_by_policy":                 types.BoolValue(utilities.ConvertStringToBool(settings.NotifyForBlockedRunPolicy)),
@@ -668,6 +678,7 @@ func (r *GithubRepoNotificationSettingsResource) Update(ctx context.Context, req
 			NotifyForImposterCommitsDetection:  utilities.ConvertBoolToString(events.ImposterCommitsDetected.ValueBool()),
 			NotifyForSuspiciousNetworkCall:     utilities.ConvertBoolToString(events.SuspiciousNetworkCallDetected.ValueBool()),
 			NotifyForSuspiciousProcessEvents:   utilities.ConvertBoolToString(events.SuspiciousProcessEventsDetected.ValueBool()),
+			NotifyForAgentTampered:             adoptedNotificationEventToAPI(events.AgentTamperingDetected),
 			NotifyForHardenRunnerConfigChange:  utilities.ConvertBoolToString(events.HardenRunnerConfigChangesDetected.ValueBool()),
 			NotifyForNonCompliantArtifacts:     utilities.ConvertBoolToString(events.NonCompliantArtifactDetected.ValueBool()),
 			NotifyForBlockedRunPolicy:          utilities.ConvertBoolToString(events.RunBlockedByPolicy.ValueBool()),
@@ -809,8 +820,9 @@ func (r *GithubRepoNotificationSettingsResource) resolveComputedState(
 // the organization's stored value when omitted to the API field it reads.
 //
 // These toggles were added after the console could already set them, and
-// secret exfiltration is switched on for every new installation, so a false
-// default would turn them off on the first apply after an upgrade. Omitting one
+// secret exfiltration is switched on for every new installation, as agent
+// tampering is for every organization where it is enabled, so a false default
+// would turn them off on the first apply after an upgrade. Omitting one
 // instead leaves the stored value alone: nothing is sent for it and the value
 // is read back into state. The toggles added before them keep their false
 // default.
@@ -819,6 +831,7 @@ var adoptedNotificationEvents = map[string]func(*stepsecurityapi.NotificationSet
 	"pat_abuse_detected":           func(s *stepsecurityapi.NotificationSettings) string { return s.NotifyForPATAbuseDetection },
 	"malicious_file_detected":      func(s *stepsecurityapi.NotificationSettings) string { return s.NotifyForMaliciousFileDetection },
 	"secret_exfiltration_detected": func(s *stepsecurityapi.NotificationSettings) string { return s.NotifyForSecretExfilDetection },
+	"agent_tampering_detected":     func(s *stepsecurityapi.NotificationSettings) string { return s.NotifyForAgentTampered },
 }
 
 // adoptedNotificationEventAttribute is a notification_events toggle that keeps
@@ -951,11 +964,12 @@ func (m githubEquivalentStateForDefaultModifier) PlanModifyString(_ context.Cont
 // notificationEventsAddedToggles are the notification_events attributes added
 // after the first release: in schema versions 1 (the PAT governance toggles),
 // 2 (the new-token alert) and 3 (the revocation digest, token abuse,
-// malicious file and secret exfiltration toggles). States written by earlier
-// releases lack them, and a plan would otherwise add each one as false; the
-// backend treats an absent toggle as off, so false is the faithful value. The
-// version 3 toggles adopt the stored value when omitted, so the refresh that
-// follows the upgrade replaces the backfilled false with what the API holds.
+// malicious file and secret exfiltration toggles) and 4 (agent tampering).
+// States written by earlier releases lack them, and a plan would otherwise add
+// each one as false; the backend treats an absent toggle as off, so false is
+// the faithful value. The version 3 and 4 toggles adopt the stored value when
+// omitted, so the refresh that follows the upgrade replaces the backfilled
+// false with what the API holds.
 var notificationEventsAddedToggles = []string{
 	"pat_max_age_violation",
 	"pat_no_expiry_violation",
@@ -968,15 +982,17 @@ var notificationEventsAddedToggles = []string{
 	"pat_abuse_detected",
 	"malicious_file_detected",
 	"secret_exfiltration_detected",
+	"agent_tampering_detected",
 }
 
-// UpgradeState upgrades states written with schema versions 0 to 2; each only
+// UpgradeState upgrades states written with schema versions 0 to 3; each only
 // needs the missing toggles backfilled.
 func (r *GithubRepoNotificationSettingsResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
 	return map[int64]resource.StateUpgrader{
 		0: {StateUpgrader: upgradeGithubOrgNotificationSettingsStateBackfill},
 		1: {StateUpgrader: upgradeGithubOrgNotificationSettingsStateBackfill},
 		2: {StateUpgrader: upgradeGithubOrgNotificationSettingsStateBackfill},
+		3: {StateUpgrader: upgradeGithubOrgNotificationSettingsStateBackfill},
 	}
 }
 
