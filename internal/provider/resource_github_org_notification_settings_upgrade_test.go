@@ -11,19 +11,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestBackfillNotificationEventsPATToggles(t *testing.T) {
+func TestBackfillNotificationEventsAddedToggles(t *testing.T) {
 	t.Parallel()
 
 	// A state written before the PAT toggles existed: every other value must
 	// survive untouched and each toggle must come out as false.
 	v0 := []byte(`{"id":"test-org","owner":"test-org","notification_events":{"domain_blocked":true,"required_check_failures":false,"pat_unused_violation":null},"notification_channels":{"email":{"email_addresses":["security@example.com"]}}}`)
-	upgraded, err := backfillNotificationEventsPATToggles(v0)
+	upgraded, err := backfillNotificationEventsAddedToggles(v0)
 	require.NoError(t, err)
 
 	var state map[string]any
 	require.NoError(t, json.Unmarshal(upgraded, &state))
 	events := state["notification_events"].(map[string]any)
-	for _, name := range notificationEventsPATToggles {
+	for _, name := range notificationEventsAddedToggles {
 		assert.Equal(t, false, events[name], name)
 	}
 	assert.Equal(t, true, events["domain_blocked"])
@@ -33,27 +33,46 @@ func TestBackfillNotificationEventsPATToggles(t *testing.T) {
 
 	// A toggle already present keeps its value.
 	v1 := []byte(`{"notification_events":{"pat_expiry_reminder":true}}`)
-	upgraded, err = backfillNotificationEventsPATToggles(v1)
+	upgraded, err = backfillNotificationEventsAddedToggles(v1)
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(upgraded, &state))
 	assert.Equal(t, true, state["notification_events"].(map[string]any)["pat_expiry_reminder"])
 	assert.Equal(t, false, state["notification_events"].(map[string]any)["pat_max_age_violation"])
 
-	// A version 2 state has every PAT toggle but predates agent tampering.
-	v2 := []byte(`{"notification_events":{"pat_new_token":true,"suspicious_process_events_detected":true}}`)
-	upgraded, err = backfillNotificationEventsPATToggles(v2)
+	// A version 2 state has the PAT and new-token toggles but not the ones
+	// added in version 3: the stored values survive and the new ones come out
+	// as false.
+	v2 := []byte(`{"notification_events":{"pat_new_token":true,"pat_expiry_reminder":true,"domain_blocked":true}}`)
+	upgraded, err = backfillNotificationEventsAddedToggles(v2)
 	require.NoError(t, err)
+	state = map[string]any{}
 	require.NoError(t, json.Unmarshal(upgraded, &state))
-	assert.Equal(t, false, state["notification_events"].(map[string]any)["agent_tampering_detected"])
-	assert.Equal(t, true, state["notification_events"].(map[string]any)["pat_new_token"])
+	events = state["notification_events"].(map[string]any)
+	assert.Equal(t, true, events["pat_new_token"])
+	assert.Equal(t, true, events["pat_expiry_reminder"])
+	assert.Equal(t, true, events["domain_blocked"])
+	for _, name := range []string{"pat_revocation", "pat_abuse_detected", "malicious_file_detected", "secret_exfiltration_detected"} {
+		assert.Equal(t, false, events[name], name)
+	}
+
+	// A version 3 state has every toggle but agent tampering.
+	v3 := []byte(`{"notification_events":{"secret_exfiltration_detected":true,"pat_new_token":true}}`)
+	upgraded, err = backfillNotificationEventsAddedToggles(v3)
+	require.NoError(t, err)
+	state = map[string]any{}
+	require.NoError(t, json.Unmarshal(upgraded, &state))
+	events = state["notification_events"].(map[string]any)
+	assert.Equal(t, false, events["agent_tampering_detected"])
+	assert.Equal(t, true, events["secret_exfiltration_detected"])
+	assert.Equal(t, true, events["pat_new_token"])
 
 	// No notification_events block: returned as is.
 	bare := []byte(`{"id":"test-org","notification_events":null}`)
-	upgraded, err = backfillNotificationEventsPATToggles(bare)
+	upgraded, err = backfillNotificationEventsAddedToggles(bare)
 	require.NoError(t, err)
 	assert.JSONEq(t, string(bare), string(upgraded))
 
-	_, err = backfillNotificationEventsPATToggles([]byte(`not json`))
+	_, err = backfillNotificationEventsAddedToggles([]byte(`not json`))
 	assert.Error(t, err)
 }
 
@@ -69,5 +88,5 @@ func TestGithubOrgNotificationSettingsUpgradersCoverEveryPriorVersion(t *testing
 	for v := int64(0); v < resp.Schema.Version; v++ {
 		assert.Contains(t, upgraders, v, "missing state upgrader for version %d", v)
 	}
-	assert.Equal(t, int64(3), resp.Schema.Version)
+	assert.Equal(t, int64(4), resp.Schema.Version)
 }
