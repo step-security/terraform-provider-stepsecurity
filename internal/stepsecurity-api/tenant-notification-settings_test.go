@@ -148,7 +148,11 @@ func TestGetTenantNotificationSettings(t *testing.T) {
 		"developer_mdm_notification_options": {
 			"new_ides": {"enabled": true},
 			"new_mcp_servers": {"enabled": true},
-			"suspicious_files": {"enabled": true, "confidence_levels": ["high", "medium"]}
+			"suspicious_files": {"enabled": true, "confidence_levels": ["high", "medium"]},
+			"new_agent_plugins": {"enabled": true},
+			"device_inactive": {"enabled": true},
+			"new_agent_hooks": {"enabled": true},
+			"agent_config_changes": {"enabled": true}
 		}
 	}`
 
@@ -174,6 +178,10 @@ func TestGetTenantNotificationSettings(t *testing.T) {
 	assert.Equal(t, ThreatIntelLevelName, settings.ThreatIntel.Level())
 	assert.True(t, settings.DeveloperMDM.NewIDEs.Enabled)
 	assert.True(t, settings.DeveloperMDM.NewMCPServers.Enabled)
+	assert.True(t, settings.DeveloperMDM.NewAgentPlugins.Enabled)
+	assert.True(t, settings.DeveloperMDM.DeviceInactive.Enabled)
+	assert.True(t, settings.DeveloperMDM.NewAgentHooks.Enabled)
+	assert.True(t, settings.DeveloperMDM.AgentConfigChanges.Enabled)
 	assert.False(t, settings.DeveloperMDM.ConfigChanges.Enabled)
 	assert.Equal(t, []string{"high", "medium"}, settings.DeveloperMDM.SuspiciousFiles.ConfidenceLevels)
 
