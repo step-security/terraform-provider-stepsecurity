@@ -41,6 +41,7 @@ func createSettingsObject(cooldownPeriod *int64, packages []string) types.Object
 	}
 	settingsMap["actions_to_exempt_in_cooldown_check"] = types.ListNull(types.StringType)
 	settingsMap["ignore_for_non_public_repos"] = types.BoolNull()
+	settingsMap["fail_on_unchecked_refs"] = types.BoolNull()
 
 	obj, _ := types.ObjectValue(controlSettingsAttrTypes(), settingsMap)
 	return obj
@@ -66,6 +67,7 @@ func createActionCooldownSettingsObject(cooldownPeriod *int64, actions []string)
 		"packages_to_exempt_in_cooldown_check": types.ListNull(types.StringType),
 		"actions_to_exempt_in_cooldown_check":  actionsList,
 		"ignore_for_non_public_repos":          types.BoolNull(),
+		"fail_on_unchecked_refs":               types.BoolNull(),
 	})
 	return obj
 }
@@ -82,6 +84,7 @@ func createPwnSettingsObject(pass *bool) types.Object {
 		"packages_to_exempt_in_cooldown_check": types.ListNull(types.StringType),
 		"actions_to_exempt_in_cooldown_check":  types.ListNull(types.StringType),
 		"ignore_for_non_public_repos":          passValue,
+		"fail_on_unchecked_refs":               types.BoolNull(),
 	})
 	return obj
 }

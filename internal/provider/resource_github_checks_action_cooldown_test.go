@@ -93,6 +93,92 @@ func TestAccGithubChecksActionCooldownSettings(t *testing.T) {
 	testAccGithubChecks(t, backend, false, steps...)
 }
 
+// expectStoredActionCooldownStrict checks the stored settings are exactly the cooldown period
+// and, when strict is non-nil, fail_on_unchecked_refs.
+func expectStoredActionCooldownStrict(backend *fakeGithubChecksBackend, period int, strict *bool) func(*terraform.State) error {
+	return func(*terraform.State) error {
+		settings := backend.check(actionCooldownCheck).Settings
+		want := map[string]any{"cooldown_period_in_days": period}
+		if strict != nil {
+			want[failOnUncheckedRefsSetting] = *strict
+		}
+		if fmt.Sprint(settings) != fmt.Sprint(want) {
+			return fmt.Errorf("stored settings = %v, want %v", settings, want)
+		}
+		return nil
+	}
+}
+
+// TestAccGithubChecksActionCooldownFailOnUncheckedRefs walks fail_on_unchecked_refs through
+// true, false and removed, checking what reaches the backend and that every step plans clean.
+func TestAccGithubChecksActionCooldownFailOnUncheckedRefs(t *testing.T) {
+	backend := newFakeGithubChecksBackend()
+	empty := tfresource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}
+
+	steps := []tfresource.TestStep{}
+	for _, s := range []struct {
+		settings string
+		check    func(*terraform.State) error
+	}{
+		{`{ cool_down_period = 7, fail_on_unchecked_refs = true }`, expectStoredActionCooldownStrict(backend, 7, ptr(true))},
+		// An explicit false is sent, and plans clean although it reads back as unset.
+		{`{ cool_down_period = 7, fail_on_unchecked_refs = false }`, expectStoredActionCooldownStrict(backend, 7, ptr(false))},
+		{`{ cool_down_period = 7 }`, expectStoredActionCooldownStrict(backend, 7, nil)},
+		{`{ fail_on_unchecked_refs = true }`, expectStoredActionCooldownStrict(backend, 2, ptr(true))},
+		// Removing the block clears the setting.
+		{``, expectStoredActionCooldownStrict(backend, 2, nil)},
+	} {
+		config := actionCooldownFixture(s.settings)
+		steps = append(steps,
+			tfresource.TestStep{Config: config, Check: s.check},
+			tfresource.TestStep{Config: config, ConfigPlanChecks: empty},
+		)
+	}
+	testAccGithubChecks(t, backend, false, steps...)
+}
+
+// TestAccGithubChecksActionCooldownConsoleSavedFalse plans clean when the console stored
+// fail_on_unchecked_refs = false and the configuration leaves it out, and plans a change
+// when the console turned it on.
+func TestAccGithubChecksActionCooldownConsoleSavedFalse(t *testing.T) {
+	enabled := true
+	stored := func(strict any) *fakeGithubChecksBackend {
+		backend := newFakeGithubChecksBackend()
+		backend.stored.Checks[actionCooldownCheck] = stepsecurityapi.CheckConfig{
+			Enabled: true,
+			Type:    "required",
+			Settings: map[string]any{
+				"cooldown_period_in_days":  float64(4),
+				failOnUncheckedRefsSetting: strict,
+			},
+		}
+		backend.stored.EnableRequiredChecksForAllNewRepos = &enabled
+		return backend
+	}
+	config := actionCooldownFixture(`{ cool_down_period = 4 }`)
+	importStep := tfresource.TestStep{
+		Config:             config,
+		ResourceName:       githubChecksAddress,
+		ImportState:        true,
+		ImportStateId:      "step-terraform-tests",
+		ImportStatePersist: true,
+	}
+
+	testAccGithubChecks(t, stored(false), false, importStep, tfresource.TestStep{Config: config, PlanOnly: true})
+	testAccGithubChecks(t, stored(true), false, importStep, tfresource.TestStep{Config: config, PlanOnly: true, ExpectNonEmptyPlan: true})
+}
+
+func TestFailOnUncheckedRefsFromAPI(t *testing.T) {
+	for raw, want := range map[any]bool{true: true, false: false, "true": true, " TRUE ": true, "yes": false, float64(1): false} {
+		if got := failOnUncheckedRefsFromAPI(map[string]any{failOnUncheckedRefsSetting: raw}); got != want {
+			t.Errorf("failOnUncheckedRefsFromAPI(%v) = %v, want %v", raw, got, want)
+		}
+	}
+	if failOnUncheckedRefsFromAPI(nil) {
+		t.Error("an absent setting is off")
+	}
+}
+
 // TestAccGithubChecksActionCooldownImport imports an org whose GitHub Action Cooldown has
 // exemptions stored.
 func TestAccGithubChecksActionCooldownImport(t *testing.T) {
@@ -163,6 +249,21 @@ func TestAccGithubChecksActionCooldownSettingsValidation(t *testing.T) {
 			control:  "GitHub Action Cooldown",
 			settings: `{ ignore_for_non_public_repos = true }`,
 			want:     `can't provide ignore_for_non_public_repos`,
+		},
+		"fail_on_unchecked_refs_on_package_cooldown": {
+			control:  "NPM Package Cooldown",
+			settings: `{ fail_on_unchecked_refs = true }`,
+			want:     `can't provide fail_on_unchecked_refs`,
+		},
+		"fail_on_unchecked_refs_on_pwn_request": {
+			control:  "PWN Request",
+			settings: `{ fail_on_unchecked_refs = true }`,
+			want:     `can't provide cooldown settings`,
+		},
+		"fail_on_unchecked_refs_on_other_control": {
+			control:  "NPM Package Compromised Updates",
+			settings: `{ fail_on_unchecked_refs = true }`,
+			want:     `can't provide settings`,
 		},
 	}
 

@@ -166,7 +166,9 @@ resource "stepsecurity_github_checks" "test-organization-nuget" {
 
 # github PR checks configuration with the GitHub Action Cooldown control. It fails a PR that
 # adds or updates a reference to an external action or reusable workflow released fewer than
-# cool_down_period days ago. Actions owned by your organizations are never evaluated.
+# cool_down_period days ago, in a workflow or an action.yml file, and checks the actions used
+# inside a new external action or reusable workflow too. Actions owned by your organizations
+# are never evaluated.
 resource "stepsecurity_github_checks" "example-org-action-cooldown" {
   owner = "example-org"
   controls = [
@@ -177,6 +179,7 @@ resource "stepsecurity_github_checks" "example-org-action-cooldown" {
       settings = {
         cool_down_period                    = 7
         actions_to_exempt_in_cooldown_check = ["example-org/*", "example-org/example-action@v1"]
+        fail_on_unchecked_refs              = true # also fail for references the check cannot date, such as @main
       }
     }
   ]
@@ -219,8 +222,9 @@ Optional:
 
 Optional:
 
-- `actions_to_exempt_in_cooldown_check` (List of String) GitHub Actions and reusable workflows to exempt from the cooldown check: owner/* (every action of an owner), owner/repo (any version, including its sub-path actions and reusable workflows), owner/repo@ref (one version), or */* (every action). Actions owned by your organizations and local actions are never evaluated. Only applicable to the GitHub Action Cooldown control.
+- `actions_to_exempt_in_cooldown_check` (List of String) GitHub Actions and reusable workflows to exempt from the cooldown check: owner/* (every action of an owner), owner/repo (any version, including its sub-path actions and reusable workflows), owner/repo@ref (one version), or */* (every action). References to actions owned by your organizations and to local actions are never evaluated; an action.yml file the PR changes is. Exempting an action also skips the actions used inside it. Only applicable to the GitHub Action Cooldown control.
 - `cool_down_period` (Number) Cooldown period values (e.g., days). Only applicable to the npm/PyPI/Maven/NuGet package cooldown and GitHub Action Cooldown controls. Default is 2 days.
+- `fail_on_unchecked_refs` (Boolean) When true, the check also fails for every new external reference it cannot check: a branch reference, a version with no release date, an action file it cannot parse, or an external action or reusable workflow whose own files it cannot read. The check run lists each one with the reason. When false or unset, these references are listed and the check passes. Errors on the StepSecurity side never fail the check. Only applicable to the GitHub Action Cooldown control. Defaults to false.
 - `ignore_for_non_public_repos` (Boolean) When true, findings in non-public (private and internal) repositories pass the check and are reported as low priority instead of failing it. Findings in public repositories still fail. Only applicable to the PWN Request and Script Injection controls, and set separately on each. Defaults to false.
 - `packages_to_exempt_in_cooldown_check` (List of String) Package names to exempt from cooldown checks. Only applicable to npm/PyPI/Maven/NuGet cooldown checks.
 
