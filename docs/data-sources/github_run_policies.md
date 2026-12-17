@@ -240,6 +240,7 @@ Read-Only:
 - `runner_label_requirements` (Attributes List) Conditional label rules evaluated per job: when a job label matches the pattern, the rule's required labels must be present on that job (or its forbidden labels absent) or the run is blocked. (see [below for nested schema](#nestedatt--run_policies--policy_config--runner_label_requirements))
 - `runs_on_mode` (String) How the runs-on policy evaluates runner labels: `disallowed` (default; empty string treated the same) blocks `disallowed_runner_labels`, `allowed` only permits `allowed_runner_labels` / `allowed_runner_constraints`.
 - `secrets_analyze_default_branch` (Boolean) When true, the secrets policy also evaluates runs on the repository default branch.
+- `secrets_block_all_modified_workflows` (Boolean) When true, the secrets policy requires approval for every modified workflow on a non-default branch, even one that references no secrets, including changed local workflows and actions it calls.
 
 <a id="nestedatt--run_policies--policy_config--runner_label_requirements"></a>
 ### Nested Schema for `run_policies.policy_config.runner_label_requirements`

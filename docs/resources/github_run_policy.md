@@ -520,6 +520,26 @@ resource "stepsecurity_github_run_policy" "secrets_policy_default_branch" {
   }
 }
 
+# Secrets Policy Example (every modified workflow) - Requires approval for every
+# run on a non-default branch whose workflow file, or a local workflow or action
+# it calls, differs from the default branch, even if it references no secrets.
+# Use it when runners can reach internal systems. Approve a run with the
+# workflows-approved label on an open PR, added by someone other than the PR
+# author. Start in dry run to see which runs would be cancelled.
+resource "stepsecurity_github_run_policy" "secrets_policy_all_modified_workflows" {
+  owner     = "my-org"
+  name      = "Secrets Policy - Every Modified Workflow"
+  all_repos = true
+
+  policy_config = {
+    owner                                = "my-org"
+    name                                 = "Secrets Policy - Every Modified Workflow"
+    enable_secrets_policy                = true
+    secrets_block_all_modified_workflows = true
+    is_dry_run                           = true
+  }
+}
+
 # Custom Property Rule Example - Applies to repositories by GitHub custom
 # property, including repositories tagged later (the console's "Repositories
 # with a custom property" scope). Rows after the first combine with the row
@@ -621,6 +641,7 @@ Optional:
 - `runner_label_requirements` (Attributes List) Conditional label rules evaluated per job in both runs-on modes, on top of the allow/block lists: when any of a job's runner labels matches `if_label_matches`, the rule's required labels must all be present on that job (or its forbidden labels absent), otherwise the run is blocked. Example: labels matching `codebuild-*` require `buildspec-override:true`. Only meaningful when `enable_runs_on_policy` is true. (see [below for nested schema](#nestedatt--policy_config--runner_label_requirements))
 - `runs_on_mode` (String) Controls how the runs-on policy evaluates runner labels. `disallowed` (the default; an empty string is treated the same) blocks jobs whose `runs-on` matches `disallowed_runner_labels`. `allowed` instead only permits jobs whose `runs-on` matches `allowed_runner_labels` / `allowed_runner_constraints`. Only meaningful when `enable_runs_on_policy` is true.
 - `secrets_analyze_default_branch` (Boolean) Sub-feature of the secrets policy. When true, runs on the repository default branch are also evaluated (by default only non-default-branch runs are). Honors `bulk_secrets_only_mode` and `exempted_users`. Only meaningful when `enable_secrets_policy` is true.
+- `secrets_block_all_modified_workflows` (Boolean) Sub-feature of the secrets policy. When true, every run on a branch other than the default branch needs approval when its workflow file, or a local workflow or action it calls (`uses: ./...`), differs from the default branch or is new there, even if it references no secrets. This applies whatever started the run (push, pull request, `workflow_dispatch` and other events). A `workflows-approved` label added to an open PR by someone other than the PR author, or an `exempted_users` entry, approves the run. Default-branch runs are unaffected. Changes to scripts run by an unchanged workflow are not detected. Only meaningful when `enable_secrets_policy` is true.
 
 <a id="nestedatt--policy_config--runner_label_requirements"></a>
 ### Nested Schema for `policy_config.runner_label_requirements`

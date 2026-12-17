@@ -61,34 +61,35 @@ func TestGithubRunPoliciesDataSource_ReadMappingWithPinnedActions(t *testing.T) 
 	}
 
 	policyConfigAttrs := map[string]attr.Value{
-		"owner":                             types.StringValue(policy.PolicyConfig.Owner),
-		"name":                              types.StringValue(policy.PolicyConfig.Name),
-		"enable_action_policy":              types.BoolValue(policy.PolicyConfig.EnableActionPolicy),
-		"allowed_actions":                   types.MapNull(types.StringType),
-		"enable_harden_runner_policy":       types.BoolValue(policy.PolicyConfig.EnableHardenRunnerPolicy),
-		"harden_runner_target_labels":       types.SetNull(types.StringType),
-		"harden_runner_excluded_labels":     types.SetNull(types.StringType),
-		"harden_runner_custom_actions":      types.SetNull(types.StringType),
-		"enable_runs_on_policy":             types.BoolValue(policy.PolicyConfig.EnableRunsOnPolicy),
-		"enable_standard_runner_labels":     types.BoolValue(policy.PolicyConfig.EnableStandardRunnerLabels),
-		"disallowed_runner_labels":          types.SetNull(types.StringType),
-		"enable_secrets_policy":             types.BoolValue(policy.PolicyConfig.EnableSecretsPolicy),
-		"enable_compromised_actions_policy": types.BoolValue(policy.PolicyConfig.EnableCompromisedActionsPolicy),
-		"require_pinned_actions":            types.BoolValue(policy.PolicyConfig.RequirePinnedActions),
-		"is_dry_run":                        types.BoolValue(policy.PolicyConfig.IsDryRun),
-		"bulk_secrets_only_mode":            types.BoolValue(policy.PolicyConfig.BulkSecretsOnlyMode),
-		"pr_comment_template":               types.StringValue(policy.PolicyConfig.PrCommentTemplate),
-		"runs_on_mode":                      types.StringValue(policy.PolicyConfig.RunsOnMode),
-		"allowed_runner_labels":             types.SetNull(types.StringType),
-		"allowed_runner_constraints":        types.MapNull(types.SetType{ElemType: types.StringType}),
-		"require_policy_store":              types.BoolValue(policy.PolicyConfig.RequirePolicyStore),
-		"block_job_container":               types.BoolValue(policy.PolicyConfig.BlockJobContainer),
-		"enforce_agentic_workflows":         types.BoolValue(policy.PolicyConfig.EnforceAgenticWorkflows),
-		"secrets_analyze_default_branch":    types.BoolValue(policy.PolicyConfig.SecretsAnalyzeDefaultBranch),
-		"enforce_method":                    types.StringValue(policy.PolicyConfig.EnforceMethod),
-		"prejob_allowed_runner_labels":      types.SetNull(types.StringType),
-		"prejob_disallowed_runner_labels":   types.SetNull(types.StringType),
-		"runner_label_requirements":         types.ListNull(runnerLabelRequirementObjectType),
+		"owner":                                types.StringValue(policy.PolicyConfig.Owner),
+		"name":                                 types.StringValue(policy.PolicyConfig.Name),
+		"enable_action_policy":                 types.BoolValue(policy.PolicyConfig.EnableActionPolicy),
+		"allowed_actions":                      types.MapNull(types.StringType),
+		"enable_harden_runner_policy":          types.BoolValue(policy.PolicyConfig.EnableHardenRunnerPolicy),
+		"harden_runner_target_labels":          types.SetNull(types.StringType),
+		"harden_runner_excluded_labels":        types.SetNull(types.StringType),
+		"harden_runner_custom_actions":         types.SetNull(types.StringType),
+		"enable_runs_on_policy":                types.BoolValue(policy.PolicyConfig.EnableRunsOnPolicy),
+		"enable_standard_runner_labels":        types.BoolValue(policy.PolicyConfig.EnableStandardRunnerLabels),
+		"disallowed_runner_labels":             types.SetNull(types.StringType),
+		"enable_secrets_policy":                types.BoolValue(policy.PolicyConfig.EnableSecretsPolicy),
+		"enable_compromised_actions_policy":    types.BoolValue(policy.PolicyConfig.EnableCompromisedActionsPolicy),
+		"require_pinned_actions":               types.BoolValue(policy.PolicyConfig.RequirePinnedActions),
+		"is_dry_run":                           types.BoolValue(policy.PolicyConfig.IsDryRun),
+		"bulk_secrets_only_mode":               types.BoolValue(policy.PolicyConfig.BulkSecretsOnlyMode),
+		"pr_comment_template":                  types.StringValue(policy.PolicyConfig.PrCommentTemplate),
+		"runs_on_mode":                         types.StringValue(policy.PolicyConfig.RunsOnMode),
+		"allowed_runner_labels":                types.SetNull(types.StringType),
+		"allowed_runner_constraints":           types.MapNull(types.SetType{ElemType: types.StringType}),
+		"require_policy_store":                 types.BoolValue(policy.PolicyConfig.RequirePolicyStore),
+		"block_job_container":                  types.BoolValue(policy.PolicyConfig.BlockJobContainer),
+		"enforce_agentic_workflows":            types.BoolValue(policy.PolicyConfig.EnforceAgenticWorkflows),
+		"secrets_analyze_default_branch":       types.BoolValue(policy.PolicyConfig.SecretsAnalyzeDefaultBranch),
+		"secrets_block_all_modified_workflows": types.BoolValue(policy.PolicyConfig.SecretsBlockAllModifiedWorkflows),
+		"enforce_method":                       types.StringValue(policy.PolicyConfig.EnforceMethod),
+		"prejob_allowed_runner_labels":         types.SetNull(types.StringType),
+		"prejob_disallowed_runner_labels":      types.SetNull(types.StringType),
+		"runner_label_requirements":            types.ListNull(runnerLabelRequirementObjectType),
 	}
 
 	pinnedExemptionsList := make([]attr.Value, len(policy.PolicyConfig.PinnedActionsExemptions))
@@ -100,35 +101,36 @@ func TestGithubRunPoliciesDataSource_ReadMappingWithPinnedActions(t *testing.T) 
 	policyConfigAttrs["actions_to_exempt_while_pinning"] = pinnedSet
 
 	policyConfigAttrTypes := map[string]attr.Type{
-		"owner":                             types.StringType,
-		"name":                              types.StringType,
-		"enable_action_policy":              types.BoolType,
-		"allowed_actions":                   types.MapType{ElemType: types.StringType},
-		"enable_harden_runner_policy":       types.BoolType,
-		"harden_runner_target_labels":       types.SetType{ElemType: types.StringType},
-		"harden_runner_excluded_labels":     types.SetType{ElemType: types.StringType},
-		"harden_runner_custom_actions":      types.SetType{ElemType: types.StringType},
-		"enable_runs_on_policy":             types.BoolType,
-		"enable_standard_runner_labels":     types.BoolType,
-		"disallowed_runner_labels":          types.SetType{ElemType: types.StringType},
-		"enable_secrets_policy":             types.BoolType,
-		"enable_compromised_actions_policy": types.BoolType,
-		"require_pinned_actions":            types.BoolType,
-		"actions_to_exempt_while_pinning":   types.SetType{ElemType: types.StringType},
-		"is_dry_run":                        types.BoolType,
-		"bulk_secrets_only_mode":            types.BoolType,
-		"pr_comment_template":               types.StringType,
-		"runs_on_mode":                      types.StringType,
-		"allowed_runner_labels":             types.SetType{ElemType: types.StringType},
-		"allowed_runner_constraints":        types.MapType{ElemType: types.SetType{ElemType: types.StringType}},
-		"require_policy_store":              types.BoolType,
-		"block_job_container":               types.BoolType,
-		"enforce_agentic_workflows":         types.BoolType,
-		"secrets_analyze_default_branch":    types.BoolType,
-		"enforce_method":                    types.StringType,
-		"prejob_allowed_runner_labels":      types.SetType{ElemType: types.StringType},
-		"prejob_disallowed_runner_labels":   types.SetType{ElemType: types.StringType},
-		"runner_label_requirements":         types.ListType{ElemType: runnerLabelRequirementObjectType},
+		"owner":                                types.StringType,
+		"name":                                 types.StringType,
+		"enable_action_policy":                 types.BoolType,
+		"allowed_actions":                      types.MapType{ElemType: types.StringType},
+		"enable_harden_runner_policy":          types.BoolType,
+		"harden_runner_target_labels":          types.SetType{ElemType: types.StringType},
+		"harden_runner_excluded_labels":        types.SetType{ElemType: types.StringType},
+		"harden_runner_custom_actions":         types.SetType{ElemType: types.StringType},
+		"enable_runs_on_policy":                types.BoolType,
+		"enable_standard_runner_labels":        types.BoolType,
+		"disallowed_runner_labels":             types.SetType{ElemType: types.StringType},
+		"enable_secrets_policy":                types.BoolType,
+		"enable_compromised_actions_policy":    types.BoolType,
+		"require_pinned_actions":               types.BoolType,
+		"actions_to_exempt_while_pinning":      types.SetType{ElemType: types.StringType},
+		"is_dry_run":                           types.BoolType,
+		"bulk_secrets_only_mode":               types.BoolType,
+		"pr_comment_template":                  types.StringType,
+		"runs_on_mode":                         types.StringType,
+		"allowed_runner_labels":                types.SetType{ElemType: types.StringType},
+		"allowed_runner_constraints":           types.MapType{ElemType: types.SetType{ElemType: types.StringType}},
+		"require_policy_store":                 types.BoolType,
+		"block_job_container":                  types.BoolType,
+		"enforce_agentic_workflows":            types.BoolType,
+		"secrets_analyze_default_branch":       types.BoolType,
+		"secrets_block_all_modified_workflows": types.BoolType,
+		"enforce_method":                       types.StringType,
+		"prejob_allowed_runner_labels":         types.SetType{ElemType: types.StringType},
+		"prejob_disallowed_runner_labels":      types.SetType{ElemType: types.StringType},
+		"runner_label_requirements":            types.ListType{ElemType: runnerLabelRequirementObjectType},
 	}
 
 	policyConfigObj, objDiags := types.ObjectValue(policyConfigAttrTypes, policyConfigAttrs)
@@ -343,35 +345,36 @@ type githubRunPolicyDataSourceEntryModel struct {
 }
 
 type githubRunPolicyDataSourcePolicyConfigModel struct {
-	Owner                          types.String `tfsdk:"owner"`
-	Name                           types.String `tfsdk:"name"`
-	EnableActionPolicy             types.Bool   `tfsdk:"enable_action_policy"`
-	AllowedActions                 types.Map    `tfsdk:"allowed_actions"`
-	EnableHardenRunnerPolicy       types.Bool   `tfsdk:"enable_harden_runner_policy"`
-	HardenRunnerTargetLabels       types.Set    `tfsdk:"harden_runner_target_labels"`
-	HardenRunnerExcludedLabels     types.Set    `tfsdk:"harden_runner_excluded_labels"`
-	HardenRunnerCustomActions      types.Set    `tfsdk:"harden_runner_custom_actions"`
-	EnableRunsOnPolicy             types.Bool   `tfsdk:"enable_runs_on_policy"`
-	EnableStandardRunnerLabels     types.Bool   `tfsdk:"enable_standard_runner_labels"`
-	DisallowedRunnerLabels         types.Set    `tfsdk:"disallowed_runner_labels"`
-	EnableSecretsPolicy            types.Bool   `tfsdk:"enable_secrets_policy"`
-	EnableCompromisedActionsPolicy types.Bool   `tfsdk:"enable_compromised_actions_policy"`
-	RequirePinnedActions           types.Bool   `tfsdk:"require_pinned_actions"`
-	PinnedActionsExemptions        types.Set    `tfsdk:"actions_to_exempt_while_pinning"`
-	IsDryRun                       types.Bool   `tfsdk:"is_dry_run"`
-	BulkSecretsOnlyMode            types.Bool   `tfsdk:"bulk_secrets_only_mode"`
-	PrCommentTemplate              types.String `tfsdk:"pr_comment_template"`
-	RunsOnMode                     types.String `tfsdk:"runs_on_mode"`
-	AllowedRunnerLabels            types.Set    `tfsdk:"allowed_runner_labels"`
-	AllowedRunnerConstraints       types.Map    `tfsdk:"allowed_runner_constraints"`
-	RequirePolicyStore             types.Bool   `tfsdk:"require_policy_store"`
-	BlockJobContainer              types.Bool   `tfsdk:"block_job_container"`
-	EnforceAgenticWorkflows        types.Bool   `tfsdk:"enforce_agentic_workflows"`
-	SecretsAnalyzeDefaultBranch    types.Bool   `tfsdk:"secrets_analyze_default_branch"`
-	EnforceMethod                  types.String `tfsdk:"enforce_method"`
-	PrejobAllowedRunnerLabels      types.Set    `tfsdk:"prejob_allowed_runner_labels"`
-	PrejobDisallowedRunnerLabels   types.Set    `tfsdk:"prejob_disallowed_runner_labels"`
-	RunnerLabelRequirements        types.List   `tfsdk:"runner_label_requirements"`
+	Owner                            types.String `tfsdk:"owner"`
+	Name                             types.String `tfsdk:"name"`
+	EnableActionPolicy               types.Bool   `tfsdk:"enable_action_policy"`
+	AllowedActions                   types.Map    `tfsdk:"allowed_actions"`
+	EnableHardenRunnerPolicy         types.Bool   `tfsdk:"enable_harden_runner_policy"`
+	HardenRunnerTargetLabels         types.Set    `tfsdk:"harden_runner_target_labels"`
+	HardenRunnerExcludedLabels       types.Set    `tfsdk:"harden_runner_excluded_labels"`
+	HardenRunnerCustomActions        types.Set    `tfsdk:"harden_runner_custom_actions"`
+	EnableRunsOnPolicy               types.Bool   `tfsdk:"enable_runs_on_policy"`
+	EnableStandardRunnerLabels       types.Bool   `tfsdk:"enable_standard_runner_labels"`
+	DisallowedRunnerLabels           types.Set    `tfsdk:"disallowed_runner_labels"`
+	EnableSecretsPolicy              types.Bool   `tfsdk:"enable_secrets_policy"`
+	EnableCompromisedActionsPolicy   types.Bool   `tfsdk:"enable_compromised_actions_policy"`
+	RequirePinnedActions             types.Bool   `tfsdk:"require_pinned_actions"`
+	PinnedActionsExemptions          types.Set    `tfsdk:"actions_to_exempt_while_pinning"`
+	IsDryRun                         types.Bool   `tfsdk:"is_dry_run"`
+	BulkSecretsOnlyMode              types.Bool   `tfsdk:"bulk_secrets_only_mode"`
+	PrCommentTemplate                types.String `tfsdk:"pr_comment_template"`
+	RunsOnMode                       types.String `tfsdk:"runs_on_mode"`
+	AllowedRunnerLabels              types.Set    `tfsdk:"allowed_runner_labels"`
+	AllowedRunnerConstraints         types.Map    `tfsdk:"allowed_runner_constraints"`
+	RequirePolicyStore               types.Bool   `tfsdk:"require_policy_store"`
+	BlockJobContainer                types.Bool   `tfsdk:"block_job_container"`
+	EnforceAgenticWorkflows          types.Bool   `tfsdk:"enforce_agentic_workflows"`
+	SecretsAnalyzeDefaultBranch      types.Bool   `tfsdk:"secrets_analyze_default_branch"`
+	SecretsBlockAllModifiedWorkflows types.Bool   `tfsdk:"secrets_block_all_modified_workflows"`
+	EnforceMethod                    types.String `tfsdk:"enforce_method"`
+	PrejobAllowedRunnerLabels        types.Set    `tfsdk:"prejob_allowed_runner_labels"`
+	PrejobDisallowedRunnerLabels     types.Set    `tfsdk:"prejob_disallowed_runner_labels"`
+	RunnerLabelRequirements          types.List   `tfsdk:"runner_label_requirements"`
 }
 
 func testGithubRunPoliciesDataSourceSchema(t *testing.T) datasourceschema.Schema {
@@ -413,35 +416,36 @@ func testRunPolicyDataSourceAttrTypes() map[string]attr.Type {
 		"repositories":         types.ListType{ElemType: types.StringType},
 		"custom_property_rule": types.ListType{ElemType: repoPropertyFilterObjectType},
 		"policy_config": types.ObjectType{AttrTypes: map[string]attr.Type{
-			"owner":                             types.StringType,
-			"name":                              types.StringType,
-			"enable_action_policy":              types.BoolType,
-			"allowed_actions":                   types.MapType{ElemType: types.StringType},
-			"enable_harden_runner_policy":       types.BoolType,
-			"harden_runner_target_labels":       types.SetType{ElemType: types.StringType},
-			"harden_runner_excluded_labels":     types.SetType{ElemType: types.StringType},
-			"harden_runner_custom_actions":      types.SetType{ElemType: types.StringType},
-			"enable_runs_on_policy":             types.BoolType,
-			"enable_standard_runner_labels":     types.BoolType,
-			"disallowed_runner_labels":          types.SetType{ElemType: types.StringType},
-			"enable_secrets_policy":             types.BoolType,
-			"enable_compromised_actions_policy": types.BoolType,
-			"require_pinned_actions":            types.BoolType,
-			"actions_to_exempt_while_pinning":   types.SetType{ElemType: types.StringType},
-			"is_dry_run":                        types.BoolType,
-			"bulk_secrets_only_mode":            types.BoolType,
-			"pr_comment_template":               types.StringType,
-			"runs_on_mode":                      types.StringType,
-			"allowed_runner_labels":             types.SetType{ElemType: types.StringType},
-			"allowed_runner_constraints":        types.MapType{ElemType: types.SetType{ElemType: types.StringType}},
-			"require_policy_store":              types.BoolType,
-			"block_job_container":               types.BoolType,
-			"enforce_agentic_workflows":         types.BoolType,
-			"secrets_analyze_default_branch":    types.BoolType,
-			"enforce_method":                    types.StringType,
-			"prejob_allowed_runner_labels":      types.SetType{ElemType: types.StringType},
-			"prejob_disallowed_runner_labels":   types.SetType{ElemType: types.StringType},
-			"runner_label_requirements":         types.ListType{ElemType: runnerLabelRequirementObjectType},
+			"owner":                                types.StringType,
+			"name":                                 types.StringType,
+			"enable_action_policy":                 types.BoolType,
+			"allowed_actions":                      types.MapType{ElemType: types.StringType},
+			"enable_harden_runner_policy":          types.BoolType,
+			"harden_runner_target_labels":          types.SetType{ElemType: types.StringType},
+			"harden_runner_excluded_labels":        types.SetType{ElemType: types.StringType},
+			"harden_runner_custom_actions":         types.SetType{ElemType: types.StringType},
+			"enable_runs_on_policy":                types.BoolType,
+			"enable_standard_runner_labels":        types.BoolType,
+			"disallowed_runner_labels":             types.SetType{ElemType: types.StringType},
+			"enable_secrets_policy":                types.BoolType,
+			"enable_compromised_actions_policy":    types.BoolType,
+			"require_pinned_actions":               types.BoolType,
+			"actions_to_exempt_while_pinning":      types.SetType{ElemType: types.StringType},
+			"is_dry_run":                           types.BoolType,
+			"bulk_secrets_only_mode":               types.BoolType,
+			"pr_comment_template":                  types.StringType,
+			"runs_on_mode":                         types.StringType,
+			"allowed_runner_labels":                types.SetType{ElemType: types.StringType},
+			"allowed_runner_constraints":           types.MapType{ElemType: types.SetType{ElemType: types.StringType}},
+			"require_policy_store":                 types.BoolType,
+			"block_job_container":                  types.BoolType,
+			"enforce_agentic_workflows":            types.BoolType,
+			"secrets_analyze_default_branch":       types.BoolType,
+			"secrets_block_all_modified_workflows": types.BoolType,
+			"enforce_method":                       types.StringType,
+			"prejob_allowed_runner_labels":         types.SetType{ElemType: types.StringType},
+			"prejob_disallowed_runner_labels":      types.SetType{ElemType: types.StringType},
+			"runner_label_requirements":            types.ListType{ElemType: runnerLabelRequirementObjectType},
 		}},
 	}
 }
