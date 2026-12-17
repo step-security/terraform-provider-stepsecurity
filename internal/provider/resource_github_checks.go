@@ -114,7 +114,11 @@ func (r *githubChecksResource) Schema(_ context.Context, _ resource.SchemaReques
 								"actions_to_exempt_in_cooldown_check": schema.ListAttribute{
 									Optional:    true,
 									ElementType: types.StringType,
-									Description: "GitHub Actions and reusable workflows to exempt from the cooldown check: owner/* (every action of an owner), owner/repo (any version, including its sub-path actions and reusable workflows), owner/repo@ref (one version), or */* (every action). Actions owned by your organizations and local actions are never evaluated. Only applicable to the GitHub Action Cooldown control.",
+									Description: "GitHub Actions and reusable workflows to exempt from the cooldown check: owner/* (every action of an owner), owner/repo (any version, including its sub-path actions and reusable workflows), owner/repo@ref (one version), or */* (every action). References to actions owned by your organizations and to local actions are never evaluated; an action.yml file the PR changes is. Exempting an action also skips the actions used inside it. Only applicable to the GitHub Action Cooldown control.",
+								},
+								"fail_on_unchecked_refs": schema.BoolAttribute{
+									Optional:    true,
+									Description: "When true, the check also fails for every new external reference it cannot check: a branch reference, a version with no release date, an action file it cannot parse, or an external action or reusable workflow whose own files it cannot read. The check run lists each one with the reason. When false or unset, these references are listed and the check passes. Errors on the StepSecurity side never fail the check. Only applicable to the GitHub Action Cooldown control. Defaults to false.",
 								},
 								"ignore_for_non_public_repos": schema.BoolAttribute{
 									Optional:    true,
@@ -284,6 +288,7 @@ func controlSettingsAttrTypes() map[string]attr.Type {
 		"packages_to_exempt_in_cooldown_check": types.ListType{ElemType: types.StringType},
 		"actions_to_exempt_in_cooldown_check":  types.ListType{ElemType: types.StringType},
 		"ignore_for_non_public_repos":          types.BoolType,
+		"fail_on_unchecked_refs":               types.BoolType,
 	}
 }
 
@@ -319,6 +324,9 @@ const actionCooldownControl = "GitHub Action Cooldown"
 
 // exemptedActionsSetting is the key the API stores actions_to_exempt_in_cooldown_check under.
 const exemptedActionsSetting = "exempted_actions"
+
+// failOnUncheckedRefsSetting is the key the API stores fail_on_unchecked_refs under.
+const failOnUncheckedRefsSetting = "fail_on_unchecked_refs"
 
 // isActionCooldownControl reports whether a control takes actions_to_exempt_in_cooldown_check.
 func isActionCooldownControl(name string) bool {
@@ -463,10 +471,10 @@ func (r *githubChecksResource) ValidateConfig(ctx context.Context, req resource.
 			// store the others and ignore them, so a misplaced field would look applied.
 			if takesNonPublic && hasSettings {
 				attrs := control.Settings.Attributes()
-				if isSet(attrs["cool_down_period"]) || isSet(attrs["packages_to_exempt_in_cooldown_check"]) || isSet(attrs["actions_to_exempt_in_cooldown_check"]) {
+				if isSet(attrs["cool_down_period"]) || isSet(attrs["packages_to_exempt_in_cooldown_check"]) || isSet(attrs["actions_to_exempt_in_cooldown_check"]) || isSet(attrs["fail_on_unchecked_refs"]) {
 					resp.Diagnostics.AddError(
 						"can't provide cooldown settings",
-						"cool_down_period, packages_to_exempt_in_cooldown_check and actions_to_exempt_in_cooldown_check are only applicable to cooldown controls, not "+control.Control.ValueString(),
+						"cool_down_period, packages_to_exempt_in_cooldown_check, actions_to_exempt_in_cooldown_check and fail_on_unchecked_refs are only applicable to cooldown controls, not "+control.Control.ValueString(),
 					)
 				}
 			}
@@ -483,6 +491,12 @@ func (r *githubChecksResource) ValidateConfig(ctx context.Context, req resource.
 					resp.Diagnostics.AddError(
 						"can't provide actions_to_exempt_in_cooldown_check",
 						"actions_to_exempt_in_cooldown_check is only applicable to the "+actionCooldownControl+" control, not "+control.Control.ValueString(),
+					)
+				}
+				if !isActionCooldown && isSet(attrs["fail_on_unchecked_refs"]) {
+					resp.Diagnostics.AddError(
+						"can't provide fail_on_unchecked_refs",
+						"fail_on_unchecked_refs is only applicable to the "+actionCooldownControl+" control, not "+control.Control.ValueString(),
 					)
 				}
 			}
@@ -681,6 +695,7 @@ func (r *githubChecksResource) ModifyPlan(ctx context.Context, req resource.Modi
 				"packages_to_exempt_in_cooldown_check": types.ListNull(types.StringType),
 				"actions_to_exempt_in_cooldown_check":  types.ListNull(types.StringType),
 				"ignore_for_non_public_repos":          types.BoolNull(),
+				"fail_on_unchecked_refs":               types.BoolNull(),
 			})
 		} else {
 			planned = types.ObjectNull(controlSettingsAttrTypes())
@@ -911,6 +926,11 @@ func (r *githubChecksResource) convertToCreateRequest(ctx context.Context, plan 
 			}
 			if len(exemptPackages) > 0 {
 				checkConfig.Settings[exemptKey] = exemptPackages
+			}
+			if isActionCooldownControl(controlName) {
+				if strict, ok := settingsAttrs["fail_on_unchecked_refs"].(types.Bool); ok && isSet(strict) {
+					checkConfig.Settings[failOnUncheckedRefsSetting] = strict.ValueBool()
+				}
 			}
 		}
 		// The API replaces a check's config whole, so leaving settings out clears a
@@ -1147,10 +1167,17 @@ func (r *githubChecksResource) convertToState(ctx context.Context, owner string,
 				"packages_to_exempt_in_cooldown_check": packagesList,
 				"actions_to_exempt_in_cooldown_check":  types.ListNull(types.StringType),
 				"ignore_for_non_public_repos":          types.BoolNull(),
+				"fail_on_unchecked_refs":               types.BoolNull(),
 			}
 			if isActionCooldownControl(controlName) {
 				settingsMap["packages_to_exempt_in_cooldown_check"] = types.ListNull(types.StringType)
 				settingsMap["actions_to_exempt_in_cooldown_check"] = packagesList
+				// A stored false reads as unset, the same as no value: the console
+				// saves false whenever it saves this check. alignSettings keeps a
+				// configured false.
+				if failOnUncheckedRefsFromAPI(checkConfig.Settings) {
+					settingsMap["fail_on_unchecked_refs"] = types.BoolValue(true)
+				}
 			}
 			c.Settings, _ = types.ObjectValue(controlSettingsAttrTypes(), settingsMap)
 		} else if pass, ok := passOnPrivateReposFromAPI(checkConfig.Settings); takesNonPublicReposSetting(controlName) && ok {
@@ -1159,6 +1186,7 @@ func (r *githubChecksResource) convertToState(ctx context.Context, owner string,
 				"packages_to_exempt_in_cooldown_check": types.ListNull(types.StringType),
 				"actions_to_exempt_in_cooldown_check":  types.ListNull(types.StringType),
 				"ignore_for_non_public_repos":          types.BoolValue(pass),
+				"fail_on_unchecked_refs":               types.BoolNull(),
 			})
 		} else {
 			// For non-NPM controls or controls without settings, set to null
@@ -1452,6 +1480,14 @@ func alignSettings(planSettings, stateSettings types.Object) types.Object {
 		attrs[name] = planList
 		changed = true
 	}
+	// fail_on_unchecked_refs = false is read back as null (see convertToState);
+	// keep the configured false so it plans clean.
+	if planStrict, ok := planSettings.Attributes()["fail_on_unchecked_refs"].(types.Bool); ok && isSet(planStrict) && !planStrict.ValueBool() {
+		if stateStrict, ok := attrs["fail_on_unchecked_refs"].(types.Bool); ok && stateStrict.IsNull() {
+			attrs["fail_on_unchecked_refs"] = planStrict
+			changed = true
+		}
+	}
 	if !changed {
 		return stateSettings
 	}
@@ -1460,6 +1496,18 @@ func alignSettings(planSettings, stateSettings types.Object) types.Object {
 		return stateSettings
 	}
 	return aligned
+}
+
+// failOnUncheckedRefsFromAPI reports whether the stored fail_on_unchecked_refs setting
+// is on. A string is accepted as well as a bool, the same as the check reads it.
+func failOnUncheckedRefsFromAPI(settings map[string]any) bool {
+	switch v := settings[failOnUncheckedRefsSetting].(type) {
+	case bool:
+		return v
+	case string:
+		return strings.EqualFold(strings.TrimSpace(v), "true")
+	}
+	return false
 }
 
 // passOnPrivateReposFromAPI reads the stored ignore_for_non_public_repos setting. ok is false when the

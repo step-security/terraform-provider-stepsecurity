@@ -152,7 +152,9 @@ resource "stepsecurity_github_checks" "test-organization-nuget" {
 
 # github PR checks configuration with the GitHub Action Cooldown control. It fails a PR that
 # adds or updates a reference to an external action or reusable workflow released fewer than
-# cool_down_period days ago. Actions owned by your organizations are never evaluated.
+# cool_down_period days ago, in a workflow or an action.yml file, and checks the actions used
+# inside a new external action or reusable workflow too. Actions owned by your organizations
+# are never evaluated.
 resource "stepsecurity_github_checks" "example-org-action-cooldown" {
   owner = "example-org"
   controls = [
@@ -163,6 +165,7 @@ resource "stepsecurity_github_checks" "example-org-action-cooldown" {
       settings = {
         cool_down_period                    = 7
         actions_to_exempt_in_cooldown_check = ["example-org/*", "example-org/example-action@v1"]
+        fail_on_unchecked_refs              = true # also fail for references the check cannot date, such as @main
       }
     }
   ]
