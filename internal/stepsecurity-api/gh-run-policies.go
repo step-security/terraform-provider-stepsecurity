@@ -37,36 +37,37 @@ type RepoPropertyFilter struct {
 }
 
 type RunPolicyConfig struct {
-	Owner                          string                   `json:"owner"`
-	Name                           string                   `json:"name"`
-	EnableActionPolicy             bool                     `json:"enable_action_policy,omitempty"`
-	AllowedActions                 map[string]string        `json:"allowed_actions,omitempty"`
-	EnableHardenRunnerPolicy       bool                     `json:"enable_harden_runner_policy,omitempty"`
-	HardenRunnerTargetLabels       []string                 `json:"harden_runner_labels,omitempty"`
-	HardenRunnerExcludedLabels     []string                 `json:"harden_runner_excluded_labels,omitempty"`
-	HardenRunnerCustomActions      []string                 `json:"harden_runner_custom_actions,omitempty"`
-	EnableRunsOnPolicy             bool                     `json:"enable_runs_on_policy,omitempty"`
-	DisallowedRunnerLabels         map[string]struct{}      `json:"disallowed_runner_labels,omitempty"`
-	EnableStandardRunnerLabels     bool                     `json:"enable_standard_runner_labels,omitempty"`
-	EnableSecretsPolicy            bool                     `json:"enable_secrets_policy,omitempty"`
-	EnableCompromisedActionsPolicy bool                     `json:"enable_compromised_actions_policy,omitempty"`
-	RequirePinnedActions           bool                     `json:"require_pinned_actions,omitempty"`
-	PinnedActionsExemptions        []string                 `json:"pinned_actions_exemptions,omitempty"`
-	IsDryRun                       bool                     `json:"is_dry_run,omitempty"`
-	ExemptedUsers                  []string                 `json:"exempted_users,omitempty"`
-	BulkSecretsOnlyMode            bool                     `json:"bulk_secrets_only_mode,omitempty"`
-	PrCommentTemplate              string                   `json:"pr_comment_template,omitempty"`
-	RunsOnMode                     string                   `json:"runs_on_mode,omitempty"`
-	AllowedRunnerLabels            map[string]struct{}      `json:"allowed_runner_labels,omitempty"`
-	AllowedRunnerConstraints       map[string][]string      `json:"allowed_runner_constraints,omitempty"`
-	RequirePolicyStore             bool                     `json:"require_policy_store,omitempty"`
-	BlockJobContainer              bool                     `json:"block_job_container,omitempty"`
-	EnforceAgenticWorkflows        bool                     `json:"enforce_agentic_workflows,omitempty"`
-	SecretsAnalyzeDefaultBranch    bool                     `json:"secrets_analyze_default_branch,omitempty"`
-	EnforceMethod                  string                   `json:"enforce_method,omitempty"`
-	PrejobAllowedRunnerLabels      []string                 `json:"prejob_allowed_runner_labels,omitempty"`
-	PrejobDisallowedRunnerLabels   []string                 `json:"prejob_disallowed_runner_labels,omitempty"`
-	RunnerLabelRequirements        []RunnerLabelRequirement `json:"runner_label_requirements,omitempty"`
+	Owner                            string                   `json:"owner"`
+	Name                             string                   `json:"name"`
+	EnableActionPolicy               bool                     `json:"enable_action_policy,omitempty"`
+	AllowedActions                   map[string]string        `json:"allowed_actions,omitempty"`
+	EnableHardenRunnerPolicy         bool                     `json:"enable_harden_runner_policy,omitempty"`
+	HardenRunnerTargetLabels         []string                 `json:"harden_runner_labels,omitempty"`
+	HardenRunnerExcludedLabels       []string                 `json:"harden_runner_excluded_labels,omitempty"`
+	HardenRunnerCustomActions        []string                 `json:"harden_runner_custom_actions,omitempty"`
+	EnableRunsOnPolicy               bool                     `json:"enable_runs_on_policy,omitempty"`
+	DisallowedRunnerLabels           map[string]struct{}      `json:"disallowed_runner_labels,omitempty"`
+	EnableStandardRunnerLabels       bool                     `json:"enable_standard_runner_labels,omitempty"`
+	EnableSecretsPolicy              bool                     `json:"enable_secrets_policy,omitempty"`
+	EnableCompromisedActionsPolicy   bool                     `json:"enable_compromised_actions_policy,omitempty"`
+	RequirePinnedActions             bool                     `json:"require_pinned_actions,omitempty"`
+	PinnedActionsExemptions          []string                 `json:"pinned_actions_exemptions,omitempty"`
+	IsDryRun                         bool                     `json:"is_dry_run,omitempty"`
+	ExemptedUsers                    []string                 `json:"exempted_users,omitempty"`
+	BulkSecretsOnlyMode              bool                     `json:"bulk_secrets_only_mode,omitempty"`
+	PrCommentTemplate                string                   `json:"pr_comment_template,omitempty"`
+	RunsOnMode                       string                   `json:"runs_on_mode,omitempty"`
+	AllowedRunnerLabels              map[string]struct{}      `json:"allowed_runner_labels,omitempty"`
+	AllowedRunnerConstraints         map[string][]string      `json:"allowed_runner_constraints,omitempty"`
+	RequirePolicyStore               bool                     `json:"require_policy_store,omitempty"`
+	BlockJobContainer                bool                     `json:"block_job_container,omitempty"`
+	EnforceAgenticWorkflows          bool                     `json:"enforce_agentic_workflows,omitempty"`
+	SecretsAnalyzeDefaultBranch      bool                     `json:"secrets_analyze_default_branch,omitempty"`
+	SecretsBlockAllModifiedWorkflows bool                     `json:"secrets_block_all_modified_workflows,omitempty"`
+	EnforceMethod                    string                   `json:"enforce_method,omitempty"`
+	PrejobAllowedRunnerLabels        []string                 `json:"prejob_allowed_runner_labels,omitempty"`
+	PrejobDisallowedRunnerLabels     []string                 `json:"prejob_disallowed_runner_labels,omitempty"`
+	RunnerLabelRequirements          []RunnerLabelRequirement `json:"runner_label_requirements,omitempty"`
 }
 
 // RunnerLabelRequirement is one conditional label rule of the runs-on policy:

@@ -505,6 +505,26 @@ resource "stepsecurity_github_run_policy" "secrets_policy_default_branch" {
   }
 }
 
+# Secrets Policy Example (every modified workflow) - Requires approval for every
+# run on a non-default branch whose workflow file, or a local workflow or action
+# it calls, differs from the default branch, even if it references no secrets.
+# Use it when runners can reach internal systems. Approve a run with the
+# workflows-approved label on an open PR, added by someone other than the PR
+# author. Start in dry run to see which runs would be cancelled.
+resource "stepsecurity_github_run_policy" "secrets_policy_all_modified_workflows" {
+  owner     = "my-org"
+  name      = "Secrets Policy - Every Modified Workflow"
+  all_repos = true
+
+  policy_config = {
+    owner                                = "my-org"
+    name                                 = "Secrets Policy - Every Modified Workflow"
+    enable_secrets_policy                = true
+    secrets_block_all_modified_workflows = true
+    is_dry_run                           = true
+  }
+}
+
 # Custom Property Rule Example - Applies to repositories by GitHub custom
 # property, including repositories tagged later (the console's "Repositories
 # with a custom property" scope). Rows after the first combine with the row
