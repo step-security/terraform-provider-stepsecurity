@@ -67,6 +67,10 @@ type RunPolicyConfig struct {
 	PrejobAllowedRunnerLabels      []string                 `json:"prejob_allowed_runner_labels,omitempty"`
 	PrejobDisallowedRunnerLabels   []string                 `json:"prejob_disallowed_runner_labels,omitempty"`
 	RunnerLabelRequirements        []RunnerLabelRequirement `json:"runner_label_requirements,omitempty"`
+
+	// HardenRunnerStandardRunnerLabels is nil when never set; the backend then
+	// falls back to EnableStandardRunnerLabels for Harden Runner targeting.
+	HardenRunnerStandardRunnerLabels *bool `json:"harden_runner_standard_runner_labels,omitempty"`
 }
 
 // RunnerLabelRequirement is one conditional label rule of the runs-on policy:

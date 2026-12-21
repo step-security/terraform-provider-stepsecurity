@@ -196,6 +196,22 @@ resource "stepsecurity_github_run_policy" "harden_runner_policy_excluded_labels"
   }
 }
 
+# Harden Runner Policy Example (standard runners) - Targets GitHub-hosted standard runners plus
+# larger and third-party runners, independently of the runs-on policy's standard label setting
+resource "stepsecurity_github_run_policy" "harden_runner_policy_standard_runners" {
+  owner     = "my-org"
+  name      = "Harden Runner Policy - Hosted Runners"
+  all_repos = true
+
+  policy_config = {
+    owner                                = "my-org"
+    name                                 = "Harden Runner Policy - Hosted Runners"
+    enable_harden_runner_policy          = true
+    harden_runner_standard_runner_labels = true
+    harden_runner_target_labels          = ["ubuntu-latest-16-cores", "namespace-profile-*"]
+  }
+}
+
 # Harden Runner Policy Example (custom actions) - Accepts additional Harden Runner-equivalent actions
 resource "stepsecurity_github_run_policy" "harden_runner_policy_custom_actions" {
   owner     = "my-org"
