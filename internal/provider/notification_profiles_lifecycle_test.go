@@ -320,6 +320,7 @@ var apiProfileEvents = map[string]bool{
 	"notifyForSuspiciousNetworkCall":     true,
 	"notifyForSuspiciousProcessEvents":   true,
 	"notifyForSecretExfilDetection":      true,
+	"notifyForAgentTampered":             true,
 	"notifyForSecretsDetection":          true,
 	"notifyForArtifactSecretsDetection":  true,
 	"notifyForBlockedRunPolicy":          true,

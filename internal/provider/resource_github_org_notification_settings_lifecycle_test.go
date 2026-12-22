@@ -517,12 +517,13 @@ type githubOrgNotificationSettingsAddedToggle struct {
 }
 
 // githubOrgNotificationSettingsAddedToggles are the toggles added in schema
-// version 3. They adopt the organization's stored value when omitted.
+// versions 3 and 4. They adopt the organization's stored value when omitted.
 var githubOrgNotificationSettingsAddedToggles = []githubOrgNotificationSettingsAddedToggle{
 	{"pat_revocation", "notifyForPATRevocation"},
 	{"pat_abuse_detected", "notifyForPATAbuseDetection"},
 	{"malicious_file_detected", "notifyForMaliciousFileDetection"},
 	{"secret_exfiltration_detected", "notifyForSecretExfilDetection"},
+	{"agent_tampering_detected", "notifyForAgentTampered"},
 }
 
 // githubOrgNotificationSettingsAddedTogglesFixture renders the resource with
@@ -786,6 +787,51 @@ func TestAccGithubOrgNotificationSettingsUpgradeFromSchemaV2InstallDefaults(t *t
 			ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 			Config:                   strings.Replace(config, "domain_blocked          = true", "domain_blocked          = false", 1),
 			PlanOnly:                 true,
+		},
+	)
+}
+
+// githubOrgNotificationSettingsSchemaV3Provider is the last release with
+// schema version 3, before agent tampering was added in version 4.
+var githubOrgNotificationSettingsSchemaV3Provider = map[string]resource.ExternalProvider{
+	"stepsecurity": {Source: "step-security/stepsecurity", VersionConstraint: "0.0.54"},
+}
+
+// TestAccGithubOrgNotificationSettingsUpgradeFromSchemaV3KeepsAgentTampering
+// upgrades an organization where agent tampering detection is enabled. The API
+// reports its unset toggle as "true", and the last release never wrote it. This
+// version must plan no changes and keep it on through the next apply, then let
+// the organization turn it off.
+func TestAccGithubOrgNotificationSettingsUpgradeFromSchemaV3KeepsAgentTampering(t *testing.T) {
+	backend := newFakeGithubNotificationSettingsBackend(map[string]any{
+		"notifyWhenDomainBlocked": "true",
+		"notifyForAgentTampered":  "true",
+	})
+	config := githubOrgNotificationSettingsFixture("")
+	changed := strings.Replace(config, "domain_blocked          = true", "domain_blocked          = false", 1)
+	on := map[string]bool{"agent_tampering_detected": true}
+	off := map[string]bool{"agent_tampering_detected": false}
+
+	testAccGithubOrgNotificationSettingsSteps(t, backend,
+		resource.TestStep{
+			ExternalProviders: githubOrgNotificationSettingsSchemaV3Provider,
+			Config:            config,
+		},
+		resource.TestStep{
+			ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+			Config:                   config,
+			PlanOnly:                 true,
+		},
+		resource.TestStep{
+			// Changing another event forces a write with the toggle omitted.
+			ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+			Config:                   changed,
+			Check:                    checkGithubOrgNotificationSettingsAddedToggles(backend, on, apiValues(on)),
+		},
+		resource.TestStep{
+			ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+			Config:                   githubOrgNotificationSettingsAddedTogglesFixture(off),
+			Check:                    checkGithubOrgNotificationSettingsAddedToggles(backend, off, apiValues(off)),
 		},
 	)
 }
