@@ -402,6 +402,25 @@ resource "stepsecurity_github_run_policy" "pinning_only_policy" {
   }
 }
 
+# Allowed Actions Policy Example (Action Governance) - Allows the actions approved on
+# the Actions in Use page, StepSecurity maintained actions, and actions hosted in your
+# own organizations, without listing them. Actions revoked there are blocked. Decisions
+# are read when a run is evaluated, so they need no policy change. allowed_actions is
+# optional and adds to these.
+resource "stepsecurity_github_run_policy" "action_policy_governance" {
+  owner    = "my-org"
+  name     = "Allowed Actions Policy - Action Governance"
+  all_orgs = true
+
+  policy_config = {
+    owner                  = "my-org"
+    name                   = "Allowed Actions Policy - Action Governance"
+    enable_action_policy   = true
+    use_action_governance  = true
+    allow_internal_actions = true
+  }
+}
+
 # Allowed Actions Policy Example (dry_run, pinned actions enforcement)
 resource "stepsecurity_github_run_policy" "pinned_actions_policy_dry_run" {
   owner     = "my-org"

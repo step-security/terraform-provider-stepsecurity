@@ -212,6 +212,7 @@ Read-Only:
 Read-Only:
 
 - `actions_to_exempt_while_pinning` (Set of String) Set of actions exempt from pinning requirements.
+- `allow_internal_actions` (Boolean) When true, every action hosted in your own organizations on the same GitHub instance as the run is allowed in addition to `allowed_actions`.
 - `allowed_actions` (Map of String) Map of allowed actions and their permissions. Keys may be an exact ref (`actions/checkout@v4`), a name-only match (`actions/checkout`), an owner wildcard (`my-org/*`), or the global wildcard (`*/*`).
 - `allowed_runner_constraints` (Map of Set of String) Structured runs-on.com constraints permitted when `runs_on_mode` is `allowed`, keyed by dimension (e.g. `family`, `cpu`, `image`); each key maps to the set of allowed values. Expression values match by exact text, which also lets the `runs-on` routing key be pinned.
 - `allowed_runner_labels` (Set of String) Set of plain runner labels permitted when `runs_on_mode` is `allowed`.
@@ -240,6 +241,7 @@ Read-Only:
 - `runner_label_requirements` (Attributes List) Conditional label rules evaluated per job: when a job label matches the pattern, the rule's required labels must be present on that job (or its forbidden labels absent) or the run is blocked. (see [below for nested schema](#nestedatt--run_policies--policy_config--runner_label_requirements))
 - `runs_on_mode` (String) How the runs-on policy evaluates runner labels: `disallowed` (default; empty string treated the same) blocks `disallowed_runner_labels`, `allowed` only permits `allowed_runner_labels` / `allowed_runner_constraints`.
 - `secrets_analyze_default_branch` (Boolean) When true, the secrets policy also evaluates runs on the repository default branch.
+- `use_action_governance` (Boolean) When true, the actions approved in Action Governance and StepSecurity maintained actions are allowed in addition to `allowed_actions`, and revoked actions are always blocked.
 
 <a id="nestedatt--run_policies--policy_config--runner_label_requirements"></a>
 ### Nested Schema for `run_policies.policy_config.runner_label_requirements`

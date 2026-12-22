@@ -61,6 +61,8 @@ type RunPolicyConfig struct {
 	AllowedRunnerConstraints       map[string][]string      `json:"allowed_runner_constraints,omitempty"`
 	RequirePolicyStore             bool                     `json:"require_policy_store,omitempty"`
 	BlockJobContainer              bool                     `json:"block_job_container,omitempty"`
+	UseActionGovernance            bool                     `json:"use_action_governance,omitempty"`
+	AllowInternalActions           bool                     `json:"allow_internal_actions,omitempty"`
 	EnforceAgenticWorkflows        bool                     `json:"enforce_agentic_workflows,omitempty"`
 	SecretsAnalyzeDefaultBranch    bool                     `json:"secrets_analyze_default_branch,omitempty"`
 	EnforceMethod                  string                   `json:"enforce_method,omitempty"`

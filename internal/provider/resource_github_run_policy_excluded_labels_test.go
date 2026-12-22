@@ -54,6 +54,14 @@ func (b *fakeRunPolicyBackend) ServeHTTP(w http.ResponseWriter, req *http.Reques
 
 	switch req.Method {
 	case http.MethodGet:
+		if policyID == "" {
+			policies := make([]stepsecurityapi.RunPolicy, 0, len(b.stored))
+			for _, policy := range b.stored {
+				policies = append(policies, policy)
+			}
+			_ = json.NewEncoder(w).Encode(policies)
+			return
+		}
 		policy, ok := b.stored[policyID]
 		if !ok {
 			http.Error(w, "policy does not exist", http.StatusNotFound)
