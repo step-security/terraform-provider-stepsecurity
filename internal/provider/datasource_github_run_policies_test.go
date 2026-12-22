@@ -83,9 +83,8 @@ func TestGithubRunPoliciesDataSource_ReadMappingWithPinnedActions(t *testing.T) 
 		"allowed_runner_constraints":        types.MapNull(types.SetType{ElemType: types.StringType}),
 		"require_policy_store":              types.BoolValue(policy.PolicyConfig.RequirePolicyStore),
 		"block_job_container":               types.BoolValue(policy.PolicyConfig.BlockJobContainer),
-		"allow_maintained_actions":          types.BoolValue(policy.PolicyConfig.AllowMaintainedActions),
+		"use_action_governance":             types.BoolValue(policy.PolicyConfig.UseActionGovernance),
 		"allow_internal_actions":            types.BoolValue(policy.PolicyConfig.AllowInternalActions),
-		"check_nested_actions":              types.BoolPointerValue(policy.PolicyConfig.CheckNestedActions),
 		"enforce_agentic_workflows":         types.BoolValue(policy.PolicyConfig.EnforceAgenticWorkflows),
 		"secrets_analyze_default_branch":    types.BoolValue(policy.PolicyConfig.SecretsAnalyzeDefaultBranch),
 		"enforce_method":                    types.StringValue(policy.PolicyConfig.EnforceMethod),
@@ -126,9 +125,8 @@ func TestGithubRunPoliciesDataSource_ReadMappingWithPinnedActions(t *testing.T) 
 		"allowed_runner_constraints":        types.MapType{ElemType: types.SetType{ElemType: types.StringType}},
 		"require_policy_store":              types.BoolType,
 		"block_job_container":               types.BoolType,
-		"allow_maintained_actions":          types.BoolType,
+		"use_action_governance":             types.BoolType,
 		"allow_internal_actions":            types.BoolType,
-		"check_nested_actions":              types.BoolType,
 		"enforce_agentic_workflows":         types.BoolType,
 		"secrets_analyze_default_branch":    types.BoolType,
 		"enforce_method":                    types.StringType,
@@ -372,9 +370,8 @@ type githubRunPolicyDataSourcePolicyConfigModel struct {
 	AllowedRunnerConstraints       types.Map    `tfsdk:"allowed_runner_constraints"`
 	RequirePolicyStore             types.Bool   `tfsdk:"require_policy_store"`
 	BlockJobContainer              types.Bool   `tfsdk:"block_job_container"`
-	AllowMaintainedActions         types.Bool   `tfsdk:"allow_maintained_actions"`
+	UseActionGovernance            types.Bool   `tfsdk:"use_action_governance"`
 	AllowInternalActions           types.Bool   `tfsdk:"allow_internal_actions"`
-	CheckNestedActions             types.Bool   `tfsdk:"check_nested_actions"`
 	EnforceAgenticWorkflows        types.Bool   `tfsdk:"enforce_agentic_workflows"`
 	SecretsAnalyzeDefaultBranch    types.Bool   `tfsdk:"secrets_analyze_default_branch"`
 	EnforceMethod                  types.String `tfsdk:"enforce_method"`
@@ -445,9 +442,8 @@ func testRunPolicyDataSourceAttrTypes() map[string]attr.Type {
 			"allowed_runner_constraints":        types.MapType{ElemType: types.SetType{ElemType: types.StringType}},
 			"require_policy_store":              types.BoolType,
 			"block_job_container":               types.BoolType,
-			"allow_maintained_actions":          types.BoolType,
+			"use_action_governance":             types.BoolType,
 			"allow_internal_actions":            types.BoolType,
-			"check_nested_actions":              types.BoolType,
 			"enforce_agentic_workflows":         types.BoolType,
 			"secrets_analyze_default_branch":    types.BoolType,
 			"enforce_method":                    types.StringType,

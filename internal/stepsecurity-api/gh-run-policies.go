@@ -36,8 +36,6 @@ type RepoPropertyFilter struct {
 	Join   string   `json:"join,omitempty"`
 }
 
-// RunPolicyConfig is the policy_config body. CheckNestedActions is a pointer because
-// nil and false differ: nil leaves the choice to the backend default.
 type RunPolicyConfig struct {
 	Owner                          string                   `json:"owner"`
 	Name                           string                   `json:"name"`
@@ -63,9 +61,8 @@ type RunPolicyConfig struct {
 	AllowedRunnerConstraints       map[string][]string      `json:"allowed_runner_constraints,omitempty"`
 	RequirePolicyStore             bool                     `json:"require_policy_store,omitempty"`
 	BlockJobContainer              bool                     `json:"block_job_container,omitempty"`
-	AllowMaintainedActions         bool                     `json:"allow_maintained_actions,omitempty"`
+	UseActionGovernance            bool                     `json:"use_action_governance,omitempty"`
 	AllowInternalActions           bool                     `json:"allow_internal_actions,omitempty"`
-	CheckNestedActions             *bool                    `json:"check_nested_actions,omitempty"`
 	EnforceAgenticWorkflows        bool                     `json:"enforce_agentic_workflows,omitempty"`
 	SecretsAnalyzeDefaultBranch    bool                     `json:"secrets_analyze_default_branch,omitempty"`
 	EnforceMethod                  string                   `json:"enforce_method,omitempty"`

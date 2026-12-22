@@ -52,7 +52,7 @@ func expectActionSources(backend *fakeRunPolicyBackend, want map[string]bool) fu
 			if err := json.Unmarshal(raw, &stored); err != nil {
 				return err
 			}
-			for _, key := range []string{"allow_maintained_actions", "allow_internal_actions", "check_nested_actions"} {
+			for _, key := range []string{"use_action_governance", "allow_internal_actions"} {
 				got, sent := stored[key]
 				wantValue, wantSent := want[key]
 				if sent != wantSent || (sent && got != wantValue) {
@@ -75,21 +75,18 @@ func importRunPolicyID(backend *fakeRunPolicyBackend) resource.ImportStateIdFunc
 	}
 }
 
-// TestAccGithubRunPolicyActionSourcesLifecycle covers check_nested_actions as unset, true,
-// false and unset again, with the plan settled after every step and an unrelated update
-// carrying the values through the full-replace PUT.
+// TestAccGithubRunPolicyActionSourcesLifecycle sets the options, carries them through an
+// unrelated update (the PUT replaces the whole policy), imports them and removes them,
+// with the plan settled after each change.
 func TestAccGithubRunPolicyActionSourcesLifecycle(t *testing.T) {
 	backend := newFakeRunPolicyBackend()
 	const addr = "stepsecurity_github_run_policy.test"
 	const dataAddr = "data.stepsecurity_github_run_policies.test"
-	const nested = "policy_config.check_nested_actions"
-	const dataNested = "run_policies.0.policy_config.check_nested_actions"
 
 	allSet := `
-    allow_maintained_actions = true
-    allow_internal_actions   = true
-    check_nested_actions     = true`
-	nestedOff := `    check_nested_actions = false`
+    use_action_governance  = true
+    allow_internal_actions = true`
+	stored := map[string]bool{"use_action_governance": true, "allow_internal_actions": true}
 
 	settled := func(config string) resource.TestStep {
 		return resource.TestStep{
@@ -99,39 +96,29 @@ func TestAccGithubRunPolicyActionSourcesLifecycle(t *testing.T) {
 			},
 		}
 	}
+	unset := resource.ComposeAggregateTestCheckFunc(
+		resource.TestCheckResourceAttr(addr, "policy_config.use_action_governance", "false"),
+		resource.TestCheckResourceAttr(addr, "policy_config.allow_internal_actions", "false"),
+		checkBackend(expectActionSources(backend, map[string]bool{})),
+	)
 
 	testAccGithubRunPolicyAgainstFake(t, backend,
-		resource.TestStep{
-			Config: githubRunPolicyActionSourcesFixture(false, ""),
-			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr(addr, "policy_config.allow_maintained_actions", "false"),
-				resource.TestCheckResourceAttr(addr, "policy_config.allow_internal_actions", "false"),
-				resource.TestCheckNoResourceAttr(addr, nested),
-				resource.TestCheckNoResourceAttr(dataAddr, dataNested),
-				checkBackend(expectActionSources(backend, map[string]bool{})),
-			),
-		},
+		resource.TestStep{Config: githubRunPolicyActionSourcesFixture(false, ""), Check: unset},
 		settled(githubRunPolicyActionSourcesFixture(false, "")),
 		resource.TestStep{
 			Config: githubRunPolicyActionSourcesFixture(false, allSet),
 			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr(addr, "policy_config.allow_maintained_actions", "true"),
+				resource.TestCheckResourceAttr(addr, "policy_config.use_action_governance", "true"),
 				resource.TestCheckResourceAttr(addr, "policy_config.allow_internal_actions", "true"),
-				resource.TestCheckResourceAttr(addr, nested, "true"),
-				resource.TestCheckResourceAttr(dataAddr, "run_policies.0.policy_config.allow_maintained_actions", "true"),
+				resource.TestCheckResourceAttr(dataAddr, "run_policies.0.policy_config.use_action_governance", "true"),
 				resource.TestCheckResourceAttr(dataAddr, "run_policies.0.policy_config.allow_internal_actions", "true"),
-				resource.TestCheckResourceAttr(dataAddr, dataNested, "true"),
-				checkBackend(expectActionSources(backend, map[string]bool{
-					"allow_maintained_actions": true, "allow_internal_actions": true, "check_nested_actions": true,
-				})),
+				checkBackend(expectActionSources(backend, stored)),
 			),
 		},
 		settled(githubRunPolicyActionSourcesFixture(false, allSet)),
 		resource.TestStep{
 			Config: githubRunPolicyActionSourcesFixture(true, allSet),
-			Check: checkBackend(expectActionSources(backend, map[string]bool{
-				"allow_maintained_actions": true, "allow_internal_actions": true, "check_nested_actions": true,
-			})),
+			Check:  checkBackend(expectActionSources(backend, stored)),
 		},
 		resource.TestStep{
 			ResourceName:                         addr,
@@ -140,22 +127,7 @@ func TestAccGithubRunPolicyActionSourcesLifecycle(t *testing.T) {
 			ImportStateVerify:                    true,
 			ImportStateVerifyIdentifierAttribute: "policy_id",
 		},
-		resource.TestStep{
-			Config: githubRunPolicyActionSourcesFixture(true, nestedOff),
-			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr(addr, nested, "false"),
-				resource.TestCheckResourceAttr(dataAddr, dataNested, "false"),
-				checkBackend(expectActionSources(backend, map[string]bool{"check_nested_actions": false})),
-			),
-		},
-		settled(githubRunPolicyActionSourcesFixture(true, nestedOff)),
-		resource.TestStep{
-			Config: githubRunPolicyActionSourcesFixture(true, ""),
-			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckNoResourceAttr(addr, nested),
-				checkBackend(expectActionSources(backend, map[string]bool{})),
-			),
-		},
+		resource.TestStep{Config: githubRunPolicyActionSourcesFixture(true, ""), Check: unset},
 		settled(githubRunPolicyActionSourcesFixture(true, "")),
 	)
 }

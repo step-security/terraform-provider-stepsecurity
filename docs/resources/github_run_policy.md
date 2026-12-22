@@ -417,26 +417,22 @@ resource "stepsecurity_github_run_policy" "pinning_only_policy" {
   }
 }
 
-# Allowed Actions Policy Example (automatic sources) - Allows StepSecurity maintained
-# actions and actions hosted in your own organizations without listing them. Both are
-# looked up when a run is evaluated, so new ones need no policy change. Other actions
-# still have to be in allowed_actions. check_nested_actions applies the same rules to
-# the actions used inside composite actions.
-resource "stepsecurity_github_run_policy" "action_policy_automatic_sources" {
+# Allowed Actions Policy Example (Action Governance) - Allows the actions approved on
+# the Actions in Use page, StepSecurity maintained actions, and actions hosted in your
+# own organizations, without listing them. Actions revoked there are blocked. Decisions
+# are read when a run is evaluated, so they need no policy change. allowed_actions is
+# optional and adds to these.
+resource "stepsecurity_github_run_policy" "action_policy_governance" {
   owner    = "my-org"
-  name     = "Allowed Actions Policy - Automatic Sources"
+  name     = "Allowed Actions Policy - Action Governance"
   all_orgs = true
 
   policy_config = {
-    owner                    = "my-org"
-    name                     = "Allowed Actions Policy - Automatic Sources"
-    enable_action_policy     = true
-    allow_maintained_actions = true
-    allow_internal_actions   = true
-    check_nested_actions     = true
-    allowed_actions = {
-      "actions/checkout" = "allow"
-    }
+    owner                  = "my-org"
+    name                   = "Allowed Actions Policy - Action Governance"
+    enable_action_policy   = true
+    use_action_governance  = true
+    allow_internal_actions = true
   }
 }
 
@@ -618,13 +614,11 @@ Optional:
 
 - `actions_to_exempt_while_pinning` (Set of String) Set of actions exempt from pinning requirements. Supports exact match (e.g., `actions/checkout@v4`), name-only match (e.g., `actions/checkout`), and owner wildcard (e.g., `my-org/*`). The global wildcard `*/*` is **rejected** by the API here: it would exempt every action from pinning, leaving `require_pinned_actions` enabled but enforcing nothing. To allow any action while still requiring pins, put `*/*` in `allowed_actions` instead.
 - `allow_internal_actions` (Boolean) Sub-feature of the Allowed Actions policy. When true, every action hosted in your own organizations on the same GitHub instance as the run is allowed in addition to `allowed_actions`. Only meaningful when `enable_action_policy` is true.
-- `allow_maintained_actions` (Boolean) Sub-feature of the Allowed Actions policy. When true, StepSecurity maintained actions are allowed in addition to `allowed_actions`. The catalog is read when a run is evaluated, so newly maintained actions need no policy change. The original action a maintained action was forked from stays blocked unless it is in `allowed_actions`. Only meaningful when `enable_action_policy` is true.
 - `allowed_actions` (Map of String) Map of allowed actions and their permissions (e.g., `"actions/checkout" = "allow"`). Keys support exact match (`actions/checkout@v4`), name-only match (`actions/checkout`, any ref), owner wildcard (`my-org/*`), and global wildcard (`*/*`, every action). Use `*/*` to allow all actions while still enforcing `require_pinned_actions`.
 - `allowed_runner_constraints` (Map of Set of String) Structured runs-on.com constraints permitted when `runs_on_mode` is `allowed`, keyed by dimension (e.g. `family`, `cpu`, `image`). Each key maps to the set of allowed values for that dimension: a `runs-on` token of the form `key=value` is allowed when the key is unconfigured, or when its value is in the set. Keys are lowercased server-side (use lowercase keys to avoid plan drift) and each key must have at least one value. Expression values are matched by their exact text (whitespace-insensitive), so the `runs-on` routing key itself can be pinned to the conventional expression.
 - `allowed_runner_labels` (Set of String) Set of plain runner labels permitted when `runs_on_mode` is `allowed` (e.g. `ubuntu-latest`). A job is allowed when its `runs-on` label matches an entry verbatim. Ignored in `disallowed` mode.
 - `block_job_container` (Boolean) Sub-feature of the Harden Runner policy. When true, targeted jobs that run entirely inside a job-level `container:` are blocked, because Harden Runner cannot monitor a fully containerized job on GitHub-hosted standard runners. Steps that use containers are unaffected. Only meaningful when `enable_harden_runner_policy` is true.
 - `bulk_secrets_only_mode` (Boolean) When enabled, the secret exfiltration policy restricts enforcement to high-risk bulk secret-exposure attempts rather than all secret references. See the StepSecurity run-policies documentation for details.
-- `check_nested_actions` (Boolean) Sub-feature of the Allowed Actions policy. When true, the actions used inside composite actions must be allowed too; when false, they are not checked. When omitted, the StepSecurity default for the organization applies. Actions inside StepSecurity maintained actions allowed by `allow_maintained_actions` are not checked. Only meaningful when `enable_action_policy` is true.
 - `disallowed_runner_labels` (Set of String) Set of disallowed runner labels.
 - `enable_action_policy` (Boolean) Whether to enable the action policy.
 - `enable_compromised_actions_policy` (Boolean) Whether to enable the compromised actions policy.
@@ -647,6 +641,7 @@ Optional:
 - `runner_label_requirements` (Attributes List) Conditional label rules evaluated per job in both runs-on modes, on top of the allow/block lists: when any of a job's runner labels matches `if_label_matches`, the rule's required labels must all be present on that job (or its forbidden labels absent), otherwise the run is blocked. Example: labels matching `codebuild-*` require `buildspec-override:true`. Only meaningful when `enable_runs_on_policy` is true. (see [below for nested schema](#nestedatt--policy_config--runner_label_requirements))
 - `runs_on_mode` (String) Controls how the runs-on policy evaluates runner labels. `disallowed` (the default; an empty string is treated the same) blocks jobs whose `runs-on` matches `disallowed_runner_labels`. `allowed` instead only permits jobs whose `runs-on` matches `allowed_runner_labels` / `allowed_runner_constraints`. Only meaningful when `enable_runs_on_policy` is true.
 - `secrets_analyze_default_branch` (Boolean) Sub-feature of the secrets policy. When true, runs on the repository default branch are also evaluated (by default only non-default-branch runs are). Honors `bulk_secrets_only_mode` and `exempted_users`. Only meaningful when `enable_secrets_policy` is true.
+- `use_action_governance` (Boolean) Sub-feature of the Allowed Actions policy. When true, the actions approved in Action Governance (the Actions in Use page) and StepSecurity maintained actions are allowed in addition to `allowed_actions`, and actions revoked there are blocked even if `allowed_actions` or `allow_internal_actions` covers them. Read when a run is evaluated, so decisions need no policy change. A policy with `all_orgs` counts approvals made for all organizations, not those of a single organization. Only meaningful when `enable_action_policy` is true.
 
 <a id="nestedatt--policy_config--runner_label_requirements"></a>
 ### Nested Schema for `policy_config.runner_label_requirements`
