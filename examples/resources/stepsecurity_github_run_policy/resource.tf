@@ -402,6 +402,29 @@ resource "stepsecurity_github_run_policy" "pinning_only_policy" {
   }
 }
 
+# Allowed Actions Policy Example (automatic sources) - Allows StepSecurity maintained
+# actions and actions hosted in your own organizations without listing them. Both are
+# looked up when a run is evaluated, so new ones need no policy change. Other actions
+# still have to be in allowed_actions. check_nested_actions applies the same rules to
+# the actions used inside composite actions.
+resource "stepsecurity_github_run_policy" "action_policy_automatic_sources" {
+  owner    = "my-org"
+  name     = "Allowed Actions Policy - Automatic Sources"
+  all_orgs = true
+
+  policy_config = {
+    owner                    = "my-org"
+    name                     = "Allowed Actions Policy - Automatic Sources"
+    enable_action_policy     = true
+    allow_maintained_actions = true
+    allow_internal_actions   = true
+    check_nested_actions     = true
+    allowed_actions = {
+      "actions/checkout" = "allow"
+    }
+  }
+}
+
 # Allowed Actions Policy Example (dry_run, pinned actions enforcement)
 resource "stepsecurity_github_run_policy" "pinned_actions_policy_dry_run" {
   owner     = "my-org"

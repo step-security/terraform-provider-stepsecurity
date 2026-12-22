@@ -88,6 +88,9 @@ type policyConfigModel struct {
 	AllowedRunnerConstraints       types.Map    `tfsdk:"allowed_runner_constraints"`
 	RequirePolicyStore             types.Bool   `tfsdk:"require_policy_store"`
 	BlockJobContainer              types.Bool   `tfsdk:"block_job_container"`
+	AllowMaintainedActions         types.Bool   `tfsdk:"allow_maintained_actions"`
+	AllowInternalActions           types.Bool   `tfsdk:"allow_internal_actions"`
+	CheckNestedActions             types.Bool   `tfsdk:"check_nested_actions"`
 	EnforceAgenticWorkflows        types.Bool   `tfsdk:"enforce_agentic_workflows"`
 	SecretsAnalyzeDefaultBranch    types.Bool   `tfsdk:"secrets_analyze_default_branch"`
 	EnforceMethod                  types.String `tfsdk:"enforce_method"`
@@ -404,6 +407,22 @@ func (r *githubRunPolicyResource) Schema(_ context.Context, _ resource.SchemaReq
 						Optional:            true,
 						MarkdownDescription: "Structured runs-on.com constraints permitted when `runs_on_mode` is `allowed`, keyed by dimension (e.g. `family`, `cpu`, `image`). Each key maps to the set of allowed values for that dimension: a `runs-on` token of the form `key=value` is allowed when the key is unconfigured, or when its value is in the set. Keys are lowercased server-side (use lowercase keys to avoid plan drift) and each key must have at least one value. Expression values are matched by their exact text (whitespace-insensitive), so the `runs-on` routing key itself can be pinned to the conventional expression.",
 					},
+					"allow_maintained_actions": schema.BoolAttribute{
+						Optional:            true,
+						Computed:            true,
+						Default:             booldefault.StaticBool(false),
+						MarkdownDescription: "Sub-feature of the Allowed Actions policy. When true, StepSecurity maintained actions are allowed in addition to `allowed_actions`. The catalog is read when a run is evaluated, so newly maintained actions need no policy change. The original action a maintained action was forked from stays blocked unless it is in `allowed_actions`. Only meaningful when `enable_action_policy` is true.",
+					},
+					"allow_internal_actions": schema.BoolAttribute{
+						Optional:            true,
+						Computed:            true,
+						Default:             booldefault.StaticBool(false),
+						MarkdownDescription: "Sub-feature of the Allowed Actions policy. When true, every action hosted in your own organizations on the same GitHub instance as the run is allowed in addition to `allowed_actions`. Only meaningful when `enable_action_policy` is true.",
+					},
+					"check_nested_actions": schema.BoolAttribute{
+						Optional:            true,
+						MarkdownDescription: "Sub-feature of the Allowed Actions policy. When true, the actions used inside composite actions must be allowed too; when false, they are not checked. When omitted, the StepSecurity default for the organization applies. Actions inside StepSecurity maintained actions allowed by `allow_maintained_actions` are not checked. Only meaningful when `enable_action_policy` is true.",
+					},
 					"require_policy_store": schema.BoolAttribute{
 						Optional:            true,
 						Computed:            true,
@@ -572,6 +591,9 @@ func (r *githubRunPolicyResource) Create(ctx context.Context, req resource.Creat
 			RunsOnMode:                     policyConfig.RunsOnMode.ValueString(),
 			RequirePolicyStore:             policyConfig.RequirePolicyStore.ValueBool(),
 			BlockJobContainer:              policyConfig.BlockJobContainer.ValueBool(),
+			AllowMaintainedActions:         policyConfig.AllowMaintainedActions.ValueBool(),
+			AllowInternalActions:           policyConfig.AllowInternalActions.ValueBool(),
+			CheckNestedActions:             policyConfig.CheckNestedActions.ValueBoolPointer(),
 			EnforceAgenticWorkflows:        policyConfig.EnforceAgenticWorkflows.ValueBool(),
 			SecretsAnalyzeDefaultBranch:    policyConfig.SecretsAnalyzeDefaultBranch.ValueBool(),
 			EnforceMethod:                  policyConfig.EnforceMethod.ValueString(),
@@ -850,6 +872,9 @@ func (r *githubRunPolicyResource) Update(ctx context.Context, req resource.Updat
 			RunsOnMode:                     policyConfig.RunsOnMode.ValueString(),
 			RequirePolicyStore:             policyConfig.RequirePolicyStore.ValueBool(),
 			BlockJobContainer:              policyConfig.BlockJobContainer.ValueBool(),
+			AllowMaintainedActions:         policyConfig.AllowMaintainedActions.ValueBool(),
+			AllowInternalActions:           policyConfig.AllowInternalActions.ValueBool(),
+			CheckNestedActions:             policyConfig.CheckNestedActions.ValueBoolPointer(),
 			EnforceAgenticWorkflows:        policyConfig.EnforceAgenticWorkflows.ValueBool(),
 			SecretsAnalyzeDefaultBranch:    policyConfig.SecretsAnalyzeDefaultBranch.ValueBool(),
 			EnforceMethod:                  policyConfig.EnforceMethod.ValueString(),
@@ -1143,6 +1168,9 @@ func (r *githubRunPolicyResource) updateModelFromAPI(ctx context.Context, model 
 		"runs_on_mode":                      types.StringValue(policy.PolicyConfig.RunsOnMode),
 		"require_policy_store":              types.BoolValue(policy.PolicyConfig.RequirePolicyStore),
 		"block_job_container":               types.BoolValue(policy.PolicyConfig.BlockJobContainer),
+		"allow_maintained_actions":          types.BoolValue(policy.PolicyConfig.AllowMaintainedActions),
+		"allow_internal_actions":            types.BoolValue(policy.PolicyConfig.AllowInternalActions),
+		"check_nested_actions":              types.BoolPointerValue(policy.PolicyConfig.CheckNestedActions),
 		"enforce_agentic_workflows":         types.BoolValue(policy.PolicyConfig.EnforceAgenticWorkflows),
 		"secrets_analyze_default_branch":    types.BoolValue(policy.PolicyConfig.SecretsAnalyzeDefaultBranch),
 		"enforce_method":                    types.StringValue(policy.PolicyConfig.EnforceMethod),
@@ -1346,6 +1374,9 @@ func (r *githubRunPolicyResource) updateModelFromAPI(ctx context.Context, model 
 		"allowed_runner_constraints":        types.MapType{ElemType: types.SetType{ElemType: types.StringType}},
 		"require_policy_store":              types.BoolType,
 		"block_job_container":               types.BoolType,
+		"allow_maintained_actions":          types.BoolType,
+		"allow_internal_actions":            types.BoolType,
+		"check_nested_actions":              types.BoolType,
 		"enforce_agentic_workflows":         types.BoolType,
 		"secrets_analyze_default_branch":    types.BoolType,
 		"enforce_method":                    types.StringType,
