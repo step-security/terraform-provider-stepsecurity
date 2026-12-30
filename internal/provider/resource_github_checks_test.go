@@ -22,7 +22,7 @@ var (
 
 // Helper function to create settings object for tests
 func createSettingsObject(cooldownPeriod *int64, packages []string) types.Object {
-	settingsMap := map[string]attr.Value{}
+	settingsMap := nullControlSettings()
 
 	if cooldownPeriod != nil {
 		settingsMap["cool_down_period"] = types.Int64Value(*cooldownPeriod)
@@ -39,8 +39,6 @@ func createSettingsObject(cooldownPeriod *int64, packages []string) types.Object
 	} else {
 		settingsMap["packages_to_exempt_in_cooldown_check"] = types.ListNull(types.StringType)
 	}
-	settingsMap["actions_to_exempt_in_cooldown_check"] = types.ListNull(types.StringType)
-	settingsMap["ignore_for_non_public_repos"] = types.BoolNull()
 
 	obj, _ := types.ObjectValue(controlSettingsAttrTypes(), settingsMap)
 	return obj
@@ -61,12 +59,10 @@ func createActionCooldownSettingsObject(cooldownPeriod *int64, actions []string)
 		}
 		actionsList, _ = types.ListValue(types.StringType, elements)
 	}
-	obj, _ := types.ObjectValue(controlSettingsAttrTypes(), map[string]attr.Value{
-		"cool_down_period":                     period,
-		"packages_to_exempt_in_cooldown_check": types.ListNull(types.StringType),
-		"actions_to_exempt_in_cooldown_check":  actionsList,
-		"ignore_for_non_public_repos":          types.BoolNull(),
-	})
+	settingsMap := nullControlSettings()
+	settingsMap["cool_down_period"] = period
+	settingsMap["actions_to_exempt_in_cooldown_check"] = actionsList
+	obj, _ := types.ObjectValue(controlSettingsAttrTypes(), settingsMap)
 	return obj
 }
 
@@ -77,12 +73,9 @@ func createPwnSettingsObject(pass *bool) types.Object {
 	if pass != nil {
 		passValue = types.BoolValue(*pass)
 	}
-	obj, _ := types.ObjectValue(controlSettingsAttrTypes(), map[string]attr.Value{
-		"cool_down_period":                     types.Int64Null(),
-		"packages_to_exempt_in_cooldown_check": types.ListNull(types.StringType),
-		"actions_to_exempt_in_cooldown_check":  types.ListNull(types.StringType),
-		"ignore_for_non_public_repos":          passValue,
-	})
+	settingsMap := nullControlSettings()
+	settingsMap["ignore_for_non_public_repos"] = passValue
+	obj, _ := types.ObjectValue(controlSettingsAttrTypes(), settingsMap)
 	return obj
 }
 

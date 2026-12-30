@@ -29,6 +29,10 @@ import (
 type fakeGithubChecksBackend struct {
 	mu     sync.Mutex
 	stored stepsecurityapi.GitHubPRChecksConfig
+
+	// membersPermissionError, when set, is the error a PUT that turns the External PR
+	// Approval control on gets, as when the app lacks the Members permission.
+	membersPermissionError string
 }
 
 func newFakeGithubChecksBackend() *fakeGithubChecksBackend {
@@ -50,7 +54,11 @@ func (b *fakeGithubChecksBackend) ServeHTTP(w http.ResponseWriter, req *http.Req
 
 	switch req.Method {
 	case http.MethodGet:
-		_ = json.NewEncoder(w).Encode(b.stored)
+		// The API adds a read-only object that is not part of the config.
+		_ = json.NewEncoder(w).Encode(struct {
+			stepsecurityapi.GitHubPRChecksConfig
+			Prerequisite map[string]string `json:"external_pr_approval_prerequisite"`
+		}{b.stored, map[string]string{"members_permission": "granted"}})
 	case http.MethodPut:
 		body, err := io.ReadAll(req.Body)
 		if err != nil {
@@ -60,6 +68,11 @@ func (b *fakeGithubChecksBackend) ServeHTTP(w http.ResponseWriter, req *http.Req
 		var incoming stepsecurityapi.GitHubPRChecksConfig
 		if err := json.Unmarshal(body, &incoming); err != nil {
 			http.Error(w, "unparseable body", http.StatusBadRequest)
+			return
+		}
+		if b.membersPermissionError != "" && incoming.Checks[externalPRApprovalCheck].Enabled && !b.stored.Checks[externalPRApprovalCheck].Enabled {
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": b.membersPermissionError})
 			return
 		}
 		for name, check := range incoming.Checks {

@@ -120,6 +120,43 @@ func (r *githubChecksResource) Schema(_ context.Context, _ resource.SchemaReques
 									Optional:    true,
 									Description: "When true, findings in non-public (private and internal) repositories pass the check and are reported as low priority instead of failing it. Findings in public repositories still fail. Only applicable to the PWN Request and Script Injection controls, and set separately on each. Defaults to false.",
 								},
+								// The settings with a default are Computed so that ModifyPlan can fill it
+								// in. A schema default would also apply to every other control.
+								approvalsRequiredAttr: schema.Int64Attribute{
+									Optional:    true,
+									Computed:    true,
+									Description: "Number of approvals the latest commit needs from organization members with write access, from 1 to 10. Only applicable to the External PR Approval control. Defaults to 2.",
+								},
+								exemptReposAttr: schema.ListAttribute{
+									Optional:    true,
+									ElementType: types.StringType,
+									Description: "Repositories the control never checks, as repo or org/repo. Full names only, ignoring case; patterns are not supported. Only applicable to the External PR Approval control.",
+								},
+								authorAllowlistAttr: schema.ListAttribute{
+									Optional:    true,
+									ElementType: types.StringType,
+									Description: "GitHub logins whose code needs no approval. Only applicable to the External PR Approval control.",
+								},
+								reviewerDenylistAttr: schema.ListAttribute{
+									Optional:    true,
+									ElementType: types.StringType,
+									Description: "GitHub logins whose approval never counts. Only applicable to the External PR Approval control.",
+								},
+								ignoreBotApprovalsAttr: schema.BoolAttribute{
+									Optional:    true,
+									Computed:    true,
+									Description: "When true, approvals from bots don't count. Set to false to count approvals from the bots in trusted_bot_reviewers. Only applicable to the External PR Approval control. Defaults to true.",
+								},
+								trustedBotReviewersAttr: schema.ListAttribute{
+									Optional:    true,
+									ElementType: types.StringType,
+									Description: "Bot logins, ending in [bot], whose approval can count. Only used when ignore_bot_approvals is false. github-actions[bot] can't be trusted. Only applicable to the External PR Approval control.",
+								},
+								requireWriteCollaboratorApprovalAttr: schema.BoolAttribute{
+									Optional:    true,
+									Computed:    true,
+									Description: "When true, code from outside collaborators with write access needs approval too. Only applicable to the External PR Approval control. Defaults to false.",
+								},
 							},
 						},
 					},
@@ -284,7 +321,30 @@ func controlSettingsAttrTypes() map[string]attr.Type {
 		"packages_to_exempt_in_cooldown_check": types.ListType{ElemType: types.StringType},
 		"actions_to_exempt_in_cooldown_check":  types.ListType{ElemType: types.StringType},
 		"ignore_for_non_public_repos":          types.BoolType,
+		approvalsRequiredAttr:                  types.Int64Type,
+		exemptReposAttr:                        types.ListType{ElemType: types.StringType},
+		authorAllowlistAttr:                    types.ListType{ElemType: types.StringType},
+		reviewerDenylistAttr:                   types.ListType{ElemType: types.StringType},
+		ignoreBotApprovalsAttr:                 types.BoolType,
+		trustedBotReviewersAttr:                types.ListType{ElemType: types.StringType},
+		requireWriteCollaboratorApprovalAttr:   types.BoolType,
 	}
+}
+
+// nullControlSettings returns the attributes of a "settings" object with every one null.
+func nullControlSettings() map[string]attr.Value {
+	attrs := make(map[string]attr.Value, len(controlSettingsAttrTypes()))
+	for name, t := range controlSettingsAttrTypes() {
+		switch t.(type) {
+		case types.ListType:
+			attrs[name] = types.ListNull(types.StringType)
+		case basetypes.Int64Type:
+			attrs[name] = types.Int64Null()
+		case basetypes.BoolType:
+			attrs[name] = types.BoolNull()
+		}
+	}
+	return attrs
 }
 
 // controlObjectType returns the object type of a single element of the "controls" list.
@@ -452,11 +512,19 @@ func (r *githubChecksResource) ValidateConfig(ctx context.Context, req resource.
 			isCooldown := isCooldownControl(control.Control.ValueString())
 			takesNonPublic := takesNonPublicReposSetting(control.Control.ValueString())
 			hasSettings := !control.Settings.IsNull() && !control.Settings.IsUnknown()
-			if !isCooldown && !takesNonPublic && hasSettings {
+			isExternalPRApproval := control.Control.ValueString() == externalPRApprovalControl
+			if !isCooldown && !takesNonPublic && !isExternalPRApproval && hasSettings {
 				resp.Diagnostics.AddError(
 					"can't provide settings",
 					"can't provide settings for control "+control.Control.ValueString(),
 				)
+			}
+
+			if hasSettings && isExternalPRApproval {
+				validateExternalPRApprovalSettings(control.Settings, &resp.Diagnostics)
+			}
+			if hasSettings && (isCooldown || takesNonPublic) {
+				rejectExternalPRApprovalSettings(control.Control.ValueString(), control.Settings, &resp.Diagnostics)
 			}
 
 			// Each control that takes settings only reads its own fields; the API would
@@ -629,6 +697,7 @@ func (r *githubChecksResource) ModifyPlan(ctx context.Context, req resource.Modi
 	// "(known after apply)". Apply always resolves an omitted settings the same way (the
 	// cooldown defaults for cooldown controls, null for the rest), so plan that value
 	// directly. The config is matched by index, since the plan's controls list mirrors it.
+	// The External PR Approval settings that have a default are resolved here too.
 	var configControls []control
 	if !req.Config.Raw.IsNull() {
 		var configControlsList types.List
@@ -655,34 +724,35 @@ func (r *githubChecksResource) ModifyPlan(ctx context.Context, req resource.Modi
 			continue
 		}
 
-		// cool_down_period has a schema default, so a PWN Request or Script Injection
-		// settings block gets cool_down_period = 2 planned even though the control has
-		// no cooldown and apply never sends one. Plan null instead, which is what apply
-		// stores in state.
-		if !configControls[ind].Settings.IsNull() {
-			if takesNonPublicReposSetting(control.Control.ValueString()) && !control.Settings.IsNull() && !control.Settings.IsUnknown() {
-				attrs := control.Settings.Attributes()
-				if !attrs["cool_down_period"].IsNull() {
-					attrs["cool_down_period"] = types.Int64Null()
-					if planned, d := types.ObjectValue(controlSettingsAttrTypes(), attrs); !d.HasError() {
-						control.Settings = planned
-						controls[ind] = control
-						modified = true
-					}
-				}
-			}
-			continue
-		}
-
+		name := control.Control.ValueString()
+		configSettings := configControls[ind].Settings
 		var planned types.Object
-		if isCooldownControl(control.Control.ValueString()) {
-			planned, _ = types.ObjectValue(controlSettingsAttrTypes(), map[string]attr.Value{
-				"cool_down_period":                     types.Int64Value(2),
-				"packages_to_exempt_in_cooldown_check": types.ListNull(types.StringType),
-				"actions_to_exempt_in_cooldown_check":  types.ListNull(types.StringType),
-				"ignore_for_non_public_repos":          types.BoolNull(),
-			})
-		} else {
+		switch {
+		case !configSettings.IsNull():
+			if configSettings.IsUnknown() || control.Settings.IsNull() || control.Settings.IsUnknown() {
+				continue
+			}
+			attrs := control.Settings.Attributes()
+			// cool_down_period has a schema default, so a settings block on a control
+			// that has no cooldown gets cool_down_period = 2 planned even though apply
+			// never sends one. Plan null instead, which is what apply stores in state.
+			if takesNonPublicReposSetting(name) || name == externalPRApprovalControl {
+				attrs["cool_down_period"] = types.Int64Null()
+			}
+			planExternalPRApprovalDefaults(name, configSettings.Attributes(), attrs)
+			var d diag.Diagnostics
+			planned, d = types.ObjectValue(controlSettingsAttrTypes(), attrs)
+			resp.Diagnostics.Append(d...)
+			if resp.Diagnostics.HasError() {
+				return
+			}
+		case isCooldownControl(name):
+			attrs := nullControlSettings()
+			attrs["cool_down_period"] = types.Int64Value(2)
+			planned = types.ObjectValueMust(controlSettingsAttrTypes(), attrs)
+		case name == externalPRApprovalControl:
+			planned = externalPRApprovalSettingsFromAPI(nil)
+		default:
 			planned = types.ObjectNull(controlSettingsAttrTypes())
 		}
 		if !control.Settings.Equal(planned) {
@@ -920,6 +990,9 @@ func (r *githubChecksResource) convertToCreateRequest(ctx context.Context, plan 
 				checkConfig.Settings = map[string]any{passOnPrivateReposSetting: pass.ValueBool()}
 			}
 		}
+		if controlName == externalPRApprovalControl {
+			checkConfig.Settings = externalPRApprovalSettingsToAPI(control.Settings)
+		}
 		prChecksConfig.Checks[stepsecurityapi.AvailableControls[controlName]] = checkConfig
 	}
 
@@ -1142,24 +1215,20 @@ func (r *githubChecksResource) convertToState(ctx context.Context, owner string,
 			}
 
 			// Create object with settings
-			settingsMap := map[string]attr.Value{
-				"cool_down_period":                     cooldownPeriod,
-				"packages_to_exempt_in_cooldown_check": packagesList,
-				"actions_to_exempt_in_cooldown_check":  types.ListNull(types.StringType),
-				"ignore_for_non_public_repos":          types.BoolNull(),
-			}
+			settingsMap := nullControlSettings()
+			settingsMap["cool_down_period"] = cooldownPeriod
 			if isActionCooldownControl(controlName) {
-				settingsMap["packages_to_exempt_in_cooldown_check"] = types.ListNull(types.StringType)
 				settingsMap["actions_to_exempt_in_cooldown_check"] = packagesList
+			} else {
+				settingsMap["packages_to_exempt_in_cooldown_check"] = packagesList
 			}
 			c.Settings, _ = types.ObjectValue(controlSettingsAttrTypes(), settingsMap)
 		} else if pass, ok := passOnPrivateReposFromAPI(checkConfig.Settings); takesNonPublicReposSetting(controlName) && ok {
-			c.Settings, _ = types.ObjectValue(controlSettingsAttrTypes(), map[string]attr.Value{
-				"cool_down_period":                     types.Int64Null(),
-				"packages_to_exempt_in_cooldown_check": types.ListNull(types.StringType),
-				"actions_to_exempt_in_cooldown_check":  types.ListNull(types.StringType),
-				"ignore_for_non_public_repos":          types.BoolValue(pass),
-			})
+			settingsMap := nullControlSettings()
+			settingsMap["ignore_for_non_public_repos"] = types.BoolValue(pass)
+			c.Settings, _ = types.ObjectValue(controlSettingsAttrTypes(), settingsMap)
+		} else if controlName == externalPRApprovalControl {
+			c.Settings = externalPRApprovalSettingsFromAPI(checkConfig.Settings)
 		} else {
 			// For non-NPM controls or controls without settings, set to null
 			c.Settings = types.ObjectNull(controlSettingsAttrTypes())
@@ -1422,8 +1491,8 @@ func (r *githubChecksResource) alignStringList(planList, stateList types.List) t
 }
 
 // alignSettings keeps from plan what the API can't store:
-//   - an empty packages_to_exempt_in_cooldown_check or actions_to_exempt_in_cooldown_check.
-//     Empty lists aren't sent to the API, so state built from it has null there instead.
+//   - an empty list. State built from the API has null for a list that is empty or not
+//     stored, since the API treats both the same.
 //   - a settings block with every field null, e.g. settings = {} on PWN Request. Nothing is
 //     sent for it, so state built from the API has no settings block at all.
 func alignSettings(planSettings, stateSettings types.Object) types.Object {
@@ -1440,7 +1509,8 @@ func alignSettings(planSettings, stateSettings types.Object) types.Object {
 	}
 	attrs := stateSettings.Attributes()
 	changed := false
-	for _, name := range []string{"packages_to_exempt_in_cooldown_check", "actions_to_exempt_in_cooldown_check"} {
+	listNames := append([]string{"packages_to_exempt_in_cooldown_check", "actions_to_exempt_in_cooldown_check"}, externalPRApprovalListAttrs...)
+	for _, name := range listNames {
 		planList, ok := planSettings.Attributes()[name].(types.List)
 		if !ok || planList.IsNull() || planList.IsUnknown() || len(planList.Elements()) != 0 {
 			continue
