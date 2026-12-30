@@ -170,3 +170,30 @@ resource "stepsecurity_github_checks" "example-org-action-cooldown" {
     repos = ["*"] # applies to all repositories in the organization
   }
 }
+
+# github PR checks configuration with the External PR Approval control. On public repositories,
+# it fails a PR that contains code from outside the organization until the latest commit has
+# enough approvals from organization members with write access. Turning it on needs the
+# Members (read) permission on the StepSecurity Advanced app.
+resource "stepsecurity_github_checks" "example-org-external-pr-approval" {
+  owner = "example-org"
+  controls = [
+    {
+      control = "External PR Approval"
+      enable  = true
+      type    = "required"
+      settings = {
+        approvals_required                  = 2                              # 1 to 10
+        exempt_repos                        = ["docs", "example-org/sample"] # exact names, no patterns
+        author_allowlist                    = ["dependabot[bot]"]            # code from these logins needs no approval
+        reviewer_denylist                   = ["example-user"]               # approvals from these logins never count
+        ignore_bot_approvals                = false
+        trusted_bot_reviewers               = ["example-review-app[bot]"] # only used when ignore_bot_approvals is false
+        require_write_collaborator_approval = true                        # also for outside collaborators with write access
+      }
+    }
+  ]
+  required_checks = {
+    repos = ["*"] # applies to all repositories in the organization
+  }
+}

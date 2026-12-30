@@ -105,3 +105,30 @@ func TestUpdatePRChecksConfig_SendsFullDesiredState(t *testing.T) {
 		})
 	}
 }
+
+// A rejected save has to surface the API's own message: it can tell the user what to fix, such
+// as a permission to accept.
+func TestUpdatePRChecksConfig_ReturnsAPIErrorMessage(t *testing.T) {
+	t.Parallel()
+
+	const message = "the control needs another permission: https://github.com/organizations/test-owner/settings/installations/1"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte(`{"checks":{},"repos":{},"external_pr_approval_prerequisite":{"members_permission":"missing"}}`))
+			return
+		}
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
+	}))
+	t.Cleanup(server.Close)
+
+	client := &APIClient{HTTPClient: server.Client(), BaseURL: server.URL, Customer: "test-customer"}
+	err := client.UpdatePRChecksConfig(context.Background(), "test-owner", GitHubPRChecksConfig{
+		ChecksConfig: ChecksConfig{Checks: map[string]CheckConfig{"external_pr_approval": {Enabled: true, Type: "required"}}},
+	})
+
+	var apiErr *APIError
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, http.StatusBadRequest, apiErr.StatusCode)
+	assert.Contains(t, err.Error(), message)
+}
